@@ -7,11 +7,10 @@ using Windows.Media.Control;
 
 namespace AutoBrightness.App;
 
-/// "Is a movie on?" Fullscreen (Windows' own notification state: busy, D3D fullscreen, presentation), or the app in
-/// front is the one making sound (a windowed player or browser). Sound is read from Windows' audio meters, the
-/// same way BS1 Cooler does it. Music is not a movie: an app Windows' media controls report as playing music
-/// (Spotify, Media Player...) only counts when fullscreen (user, 2026-12-05). Held 15 s, so a pause or VLC's controls
-/// flickering fullscreen don't end it.
+/// "Is a movie on?" The app in front is making sound, fullscreen or not (a player, a browser, a game). Fullscreen
+/// alone is not enough: a photo viewer (Telegram's) is fullscreen and silent (user, 2026-12-05). Music is not a movie
+/// either: an app Windows' media controls report as playing music (Spotify, Media Player...) never counts. Sound is
+/// read from Windows' audio meters, the same way BS1 Cooler does it. Held 15 s, so a pause doesn't end it.
 public static class Movie
 {
     private const double HoldS = 15;
@@ -22,8 +21,7 @@ public static class Movie
 
     public static bool Check()
     {
-        bool fs = SHQueryUserNotificationState(out int q) == 0 && q is 2 or 3 or 4;
-        if (fs || ForegroundPlays()) seen = DateTime.Now;
+        if (ForegroundPlays()) seen = DateTime.Now;
         return (DateTime.Now - seen).TotalSeconds < HoldS;
     }
 
@@ -84,8 +82,6 @@ public static class Movie
             }
         }
     }
-
-    [DllImport("shell32.dll")] private static extern int SHQueryUserNotificationState(out int state);
     [DllImport("user32.dll")] private static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
 
