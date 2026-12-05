@@ -1,0 +1,225 @@
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:sty="using:FluentAvalonia.Styling"
+             xmlns:ic="using:FluentIcons.Avalonia"
+             x:Class="AutoBrightness.App.App"
+             RequestedThemeVariant="Default">
+  <!-- the app's own orange instead of the Windows accent (pink on this PC): one palette everywhere -->
+  <Application.Resources>
+    <FontFamily x:Key="ContentControlThemeFontFamily">avares://AutoBrightness/Assets/Fonts#Vazirmatn</FontFamily>
+    <!-- FA derives a pale peach from the accent for these; use the real orange -->
+    <SolidColorBrush x:Key="ToggleSwitchFillOn" Color="#F0922F" />
+    <SolidColorBrush x:Key="ToggleSwitchFillOnPointerOver" Color="#F2A24E" />
+    <SolidColorBrush x:Key="ToggleSwitchFillOnPressed" Color="#DE8424" />
+    <SolidColorBrush x:Key="ToggleSwitchStrokeOn" Color="Transparent" />
+    <SolidColorBrush x:Key="ToggleSwitchStrokeOnPointerOver" Color="Transparent" />
+    <SolidColorBrush x:Key="ToggleSwitchStrokeOnPressed" Color="Transparent" />
+    <SolidColorBrush x:Key="SliderTrackValueFill" Color="#F0922F" />
+    <SolidColorBrush x:Key="SliderTrackValueFillPointerOver" Color="#F2A24E" />
+    <SolidColorBrush x:Key="SliderTrackValueFillPressed" Color="#DE8424" />
+    <SolidColorBrush x:Key="SliderThumbBackground" Color="#F0922F" />
+    <SolidColorBrush x:Key="SliderThumbBackgroundPointerOver" Color="#F2A24E" />
+    <SolidColorBrush x:Key="SliderThumbBackgroundPressed" Color="#DE8424" />
+    <SolidColorBrush x:Key="AccentButtonBackground" Color="#F0922F" />
+    <SolidColorBrush x:Key="AccentButtonBackgroundPointerOver" Color="#F2A24E" />
+    <SolidColorBrush x:Key="AccentButtonBackgroundPressed" Color="#DE8424" />
+    <SolidColorBrush x:Key="AccentButtonForeground" Color="#2A1600" />
+    <SolidColorBrush x:Key="AccentButtonForegroundPointerOver" Color="#2A1600" />
+    <SolidColorBrush x:Key="AccentButtonForegroundPressed" Color="#2A1600" />
+    <SolidColorBrush x:Key="ToggleSwitchKnobFillOn" Color="White" />
+    <SolidColorBrush x:Key="ToggleSwitchKnobFillOnPointerOver" Color="White" />
+    <SolidColorBrush x:Key="ToggleSwitchKnobFillOnPressed" Color="White" />
+  </Application.Resources>
+  <!-- styles taken from BS1 Cooler so both apps look like one family -->
+  <Application.Styles>
+    <sty:FluentAvaloniaTheme PreferSystemTheme="True" PreferUserAccentColor="False" CustomAccentColor="#F0922F" />
+    <Style Selector="ToggleSwitch">
+      <Setter Property="MinWidth" Value="0" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="Margin" Value="0,-8,-12,0" />  <!-- its template keeps room below and beside the knob: level with the text, flush with the edge -->
+    </Style>
+    <!-- a selected segment: orange with dark text, like the header circle -->
+    <Style Selector="Border.seg ToggleButton:checked /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="#F0922F" />
+      <Setter Property="Foreground" Value="#2A1600" />
+    </Style>
+    <Style Selector="Border.seg ToggleButton:checked:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="#F2A24E" />
+      <Setter Property="Foreground" Value="#2A1600" />
+    </Style>
+    <Style Selector="Border.seg ToggleButton:checked TextBlock"><Setter Property="Foreground" Value="#2A1600" /></Style>
+    <Style Selector="Border.seg ToggleButton:checked ic|SymbolIcon"><Setter Property="Foreground" Value="#2A1600" /></Style>
+    <Style Selector="Border.card">
+      <Setter Property="Background" Value="{DynamicResource CardBackgroundFillColorDefaultBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource CardStrokeColorDefaultBrush}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="8" />
+      <Setter Property="Padding" Value="16,14" />
+    </Style>
+    <Style Selector="StackPanel[Orientation=Horizontal] > TextBlock, StackPanel[Orientation=Horizontal] > ic|SymbolIcon, Grid > ic|SymbolIcon">
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <!-- Persian only (Vazirmatn): its line box keeps room for descenders, lift icons to meet the letters -->
+    <Style Selector="Window.fa StackPanel[Orientation=Horizontal] > ic|SymbolIcon, Window.fa Grid > ic|SymbolIcon">
+      <Setter Property="Margin" Value="0,0,0,3" />
+    </Style>
+    <Style Selector="Border.pill">
+      <Setter Property="CornerRadius" Value="10" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="Padding" Value="7,2,8,2" />
+      <Setter Property="MinHeight" Value="22" />
+    </Style>
+    <Style Selector="Border.pill TextBlock">
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="FontWeight" Value="Bold" />
+    </Style>
+    <Style Selector="Border.pill ic|SymbolIcon"><Setter Property="FontSize" Value="13" /></Style>
+    <Style Selector="TextBlock.title">
+      <Setter Property="FontSize" Value="14" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="TextBlock.caption">
+      <Setter Property="FontSize" Value="13" />
+      <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+    </Style>
+    <Style Selector="Border.stat">
+      <Setter Property="Background" Value="{DynamicResource CardBackgroundFillColorDefaultBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource CardStrokeColorDefaultBrush}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="10" />
+      <Setter Property="Padding" Value="12,10" />
+    </Style>
+    <Style Selector="Border.stat ic|SymbolIcon"><Setter Property="FontSize" Value="14" /></Style>
+    <Style Selector="TextBlock.big">
+      <Setter Property="FontSize" Value="24" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="Margin" Value="0,2,0,-2" />
+    </Style>
+    <Style Selector="Border.seg">
+      <Setter Property="Background" Value="{DynamicResource ControlFillColorSecondaryBrush}" />
+      <Setter Property="CornerRadius" Value="8" />
+      <Setter Property="Padding" Value="3" />
+    </Style>
+    <Style Selector="Border.seg ToggleButton">
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="CornerRadius" Value="6" />
+      <Setter Property="Padding" Value="0,6" />
+    </Style>
+    <Style Selector="Border.section">
+      <Setter Property="Background" Value="{DynamicResource CardBackgroundFillColorDefaultBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource CardStrokeColorDefaultBrush}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="10" />
+      <Setter Property="Padding" Value="14,12" />
+    </Style>
+    <Style Selector="StackPanel.sechead">
+      <Setter Property="Orientation" Value="Horizontal" />
+      <Setter Property="Spacing" Value="10" />
+      <Setter Property="Margin" Value="0,0,0,6" />
+    </Style>
+    <!-- collapsible section header: the whole row is the button, a chevron turns when open -->
+    <Style Selector="ToggleButton.sechead">
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="Margin" Value="-4" />
+    </Style>
+    <Style Selector="ToggleButton.sechead /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Padding" Value="4" />
+    </Style>
+    <Style Selector="ToggleButton.sechead:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
+    </Style>
+    <Style Selector="ToggleButton.sechead:checked /template/ ContentPresenter#PART_ContentPresenter, ToggleButton.sechead:pressed /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+    </Style>
+    <Style Selector="ToggleButton.sechead:checked:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+    </Style>    <Style Selector="ToggleButton.sechead StackPanel.sechead"><Setter Property="Margin" Value="0" /></Style>
+    <Style Selector="ic|SymbolIcon.chev">
+      <Setter Property="FontSize" Value="16" />
+      <Setter Property="Margin" Value="0,0,4,0" />
+      <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+      <Setter Property="RenderTransform" Value="rotate(0deg)" />
+      <Setter Property="Transitions"><Transitions><TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.15" /></Transitions></Setter>
+    </Style>
+    <Style Selector="ToggleButton.sechead:checked ic|SymbolIcon.chev"><Setter Property="RenderTransform" Value="rotate(180deg)" /></Style>
+    <Style Selector="StackPanel.sechead > TextBlock">
+      <Setter Property="FontSize" Value="15" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Border.tile">
+      <Setter Property="Width" Value="30" />
+      <Setter Property="Height" Value="30" />
+      <Setter Property="CornerRadius" Value="8" />
+    </Style>
+    <Style Selector="Border.tile > ic|SymbolIcon">
+      <Setter Property="FontSize" Value="17" />
+      <Setter Property="HorizontalAlignment" Value="Center" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Border.tile.blue"><Setter Property="Background" Value="#332F7FED" /></Style>
+    <Style Selector="Border.tile.blue > ic|SymbolIcon"><Setter Property="Foreground" Value="#3D8BF2" /></Style>
+    <Style Selector="Border.tile.green"><Setter Property="Background" Value="#3322A35A" /></Style>
+    <Style Selector="Border.tile.green > ic|SymbolIcon"><Setter Property="Foreground" Value="#2DB467" /></Style>
+    <Style Selector="Border.tile.purple"><Setter Property="Background" Value="#338A5CF6" /></Style>
+    <Style Selector="Border.tile.purple > ic|SymbolIcon"><Setter Property="Foreground" Value="#9B74F7" /></Style>
+    <Style Selector="Border.tile.orange"><Setter Property="Background" Value="#33F08A24" /></Style>
+    <Style Selector="Border.tile.orange > ic|SymbolIcon"><Setter Property="Foreground" Value="#F0922F" /></Style>
+    <Style Selector="Border.tile.teal"><Setter Property="Background" Value="#3314B8A6" /></Style>
+    <Style Selector="Border.tile.teal > ic|SymbolIcon"><Setter Property="Foreground" Value="#14B8A6" /></Style>
+    <Style Selector="Grid.row">
+      <Setter Property="MinHeight" Value="44" />
+      <Setter Property="ColumnSpacing" Value="12" />
+    </Style>
+    <Style Selector="Grid.row > ic|SymbolIcon">
+      <Setter Property="FontSize" Value="18" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+    </Style>
+    <Style Selector="Grid.row > StackPanel, Grid.row > ToggleSwitch, Grid.row > ComboBox, Grid.row > Button, Grid.row > TextBlock">
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Grid.row ToggleSwitch"><Setter Property="MinWidth" Value="0" /></Style>
+    <Style Selector="TextBlock.desc">
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+      <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+    </Style>
+    <Style Selector="Border.section Separator">
+      <Setter Property="Margin" Value="30,0,0,0" />
+      <Setter Property="Background" Value="{DynamicResource DividerStrokeColorDefaultBrush}" />
+    </Style>
+    <Style Selector="Button.ghost">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Padding" Value="8" />
+    </Style>
+    <!-- home: icon, slider, value -->
+    <Style Selector="Grid.level">
+      <Setter Property="ColumnSpacing" Value="12" />
+      <Setter Property="MinHeight" Value="40" />
+    </Style>
+    <Style Selector="Grid.level > ic|SymbolIcon"><Setter Property="FontSize" Value="20" /></Style>
+    <Style Selector="Grid.level > Slider"><Setter Property="VerticalAlignment" Value="Center" /></Style>
+    <Style Selector="TextBlock.val">
+      <Setter Property="FontSize" Value="15" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="MinWidth" Value="42" />
+      <Setter Property="TextAlignment" Value="End" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Border.subseg">
+      <Setter Property="Margin" Value="30,0,0,10" />
+    </Style>
+  </Application.Styles>
+</Application>

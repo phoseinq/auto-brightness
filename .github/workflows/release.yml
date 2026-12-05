@@ -1,0 +1,58 @@
+name: Release
+
+# Push a tag like v2.0.0: builds the installer and attaches it to that tag's release.
+# Manual runs (and tags without a release) only keep it as an artifact.
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Install Inno Setup
+        run: |
+          if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { choco install innosetup -y --no-progress }
+      - name: Build installer
+        run: |
+          $v = if ($env:GITHUB_REF_TYPE -eq 'tag') { $env:GITHUB_REF_NAME.TrimStart('v') } else { '' }
+          ./installer/build.ps1 -Version $v
+      - name: Engine self-test on the bundled Python
+        run: |
+          $env:PYTHONPATH = ''
+          ./installer/stage/python/python3.exe ./installer/stage/app/autobright.py --selftest
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: installer/out/*.exe
+
+  publish:
+    if: github.ref_type == 'tag'
+    needs: windows
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows
+          path: dist
+      - name: Attach to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # the release itself is created by hand (gh release create) so it stays authored by the owner;
+          # without one, the file is only kept as the run's artifact
+          if ! gh release view "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "::notice::no release $GITHUB_REF_NAME yet: file kept as an artifact"; exit 0
+          fi
+          gh release upload "$GITHUB_REF_NAME" dist/*.exe -R "$GITHUB_REPOSITORY" --clobber
+          # a fixed name too, so releases/latest/download/AutoBrightness-Setup.exe always points at the newest one
+          cp dist/AutoBrightness-Setup-*.exe AutoBrightness-Setup.exe
+          gh release upload "$GITHUB_REF_NAME" AutoBrightness-Setup.exe -R "$GITHUB_REPOSITORY" --clobber

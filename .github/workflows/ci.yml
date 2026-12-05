@@ -1,0 +1,28 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Engine self-test
+        run: python tools/autobright.py --selftest
+      - name: Protocol self-test
+        run: python tools/frames.py --selftest
+      - name: App build
+        run: dotnet build app -c Release
+      - name: Service build
+        run: |
+          & "$env:windir\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:exe /out:svc.exe /r:System.ServiceProcess.dll service/AutoBrightnessService.cs
+          if ($LASTEXITCODE) { exit 1 }

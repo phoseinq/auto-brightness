@@ -1,0 +1,341 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ic="using:FluentIcons.Avalonia"
+        xmlns:local="using:AutoBrightness.App"
+        x:Class="AutoBrightness.App.MainWindow"
+        Title="Auto Brightness" Width="400" MinWidth="400" MaxWidth="400" Height="800" MaxHeight="800" CanResize="False"
+        Background="{DynamicResource SolidBackgroundFillColorBaseBrush}" TextOptions.TextRenderingMode="Antialias"
+        WindowDecorations="BorderOnly" CanMaximize="False" CanMinimize="False" WindowStartupLocation="Manual">
+  <!-- solid, not Mica: Mica took the wallpaper's brown and made every color muddy.
+       Antialias, not ClearType: subpixel text drew blue/orange fringes on every letter.
+       Few words: an icon or a number says it where it can; the switch in the header is the one mode control. -->
+  <Panel>
+
+    <!-- ================= Home ================= -->
+    <DockPanel Name="Home" Margin="16">
+      <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,*,Auto" Margin="0,0,0,14">
+        <Panel>
+          <Border Width="44" Height="44" CornerRadius="22" Background="#F0922F">
+            <ic:SymbolIcon Symbol="BrightnessHigh" FontSize="24" Foreground="#2A1600" />
+          </Border>
+          <!-- movie badge, like the tray icon's (BS1 Cooler's quiet badge) -->
+          <Border Name="MovieBadge" Width="20" Height="20" CornerRadius="10" Background="#14B8A6" IsVisible="False"
+                  HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,-4,-4"
+                  BorderBrush="{DynamicResource SolidBackgroundFillColorBaseBrush}" BorderThickness="2">
+            <ic:SymbolIcon Symbol="Play" IconVariant="Filled" FontSize="11" Foreground="White" Margin="0" />
+          </Border>
+        </Panel>
+        <StackPanel Grid.Column="1" Margin="12,0" VerticalAlignment="Center" Spacing="2">
+          <TextBlock Text="Auto Brightness" FontSize="18" FontWeight="SemiBold" />
+          <WrapPanel ItemSpacing="6">
+            <ic:SymbolIcon Name="LinkIcon" Symbol="Lightbulb" FontSize="14" Foreground="#EFB627" VerticalAlignment="Center" />
+            <TextBlock Name="StatusText" Classes="caption" VerticalAlignment="Center" />
+            <Border Name="HeldPill" Classes="pill" Background="#3D8BF2" BorderBrush="#3D8BF2" IsVisible="False">
+              <StackPanel Orientation="Horizontal" Spacing="4"><ic:SymbolIcon Symbol="HandRight" Foreground="#04203F" /><TextBlock Name="HeldText" Text="Manual" Foreground="#04203F" /></StackPanel>
+            </Border>
+            <Border Name="FsPill" Classes="pill" Background="#14B8A6" BorderBrush="#14B8A6" IsVisible="False">
+              <StackPanel Orientation="Horizontal" Spacing="4"><ic:SymbolIcon Symbol="MoviesAndTv" Foreground="#032B26" /><TextBlock Text="Movie" Foreground="#032B26" /></StackPanel>
+            </Border>
+          </WrapPanel>
+        </StackPanel>
+        <ToggleSwitch Grid.Column="2" Name="SmartSwitch" OnContent="" OffContent="" />
+      </Grid>
+
+      <Grid DockPanel.Dock="Bottom" ColumnDefinitions="*,*" ColumnSpacing="8" Margin="0,10,0,0">
+        <Button Name="TeachBtn" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="12,8">
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <ic:SymbolIcon Symbol="HatGraduation" FontSize="18" Foreground="#2DB467" />
+            <TextBlock Text="Teach" />
+          </StackPanel>
+        </Button>
+        <Button Grid.Column="1" Name="SettingsBtn" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="12,8">
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <ic:SymbolIcon Symbol="Settings" FontSize="18" Foreground="#3D8BF2" />
+            <TextBlock Text="Settings" />
+          </StackPanel>
+        </Button>
+      </Grid>
+
+      <ScrollViewer>
+        <StackPanel Spacing="10">
+          <!-- teach: shown while teaching -->
+          <Border Name="TeachCard" Classes="card" IsVisible="False" BorderBrush="#2DB467">
+            <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="8">
+              <ic:SymbolIcon Symbol="HatGraduation" FontSize="18" Foreground="#2DB467" />
+              <TextBlock Grid.Column="1" Classes="caption" Text="Set the sliders, then save." VerticalAlignment="Center" TextWrapping="Wrap" />
+              <Button Grid.Column="2" Name="SavePointBtn" Classes="accent">
+                <StackPanel Orientation="Horizontal" Spacing="6"><ic:SymbolIcon Symbol="Save" FontSize="16" /><TextBlock Text="Save" /></StackPanel>
+              </Button>
+              <Button Grid.Column="3" Name="TeachDoneBtn" Content="Done" />
+            </Grid>
+          </Border>
+
+          <!-- brightness and contrast: icon, slider, value -->
+          <Border Classes="card" Padding="14,10">
+            <StackPanel Spacing="4">
+              <Grid Classes="level" ColumnDefinitions="Auto,*,Auto">
+                <ic:SymbolIcon Symbol="BrightnessHigh" Foreground="#F0922F" />
+                <Slider Grid.Column="1" Name="BriSlider" Minimum="0" Maximum="100" />
+                <TextBlock Grid.Column="2" Name="BriText" Classes="val" Text="–" />
+              </Grid>
+              <Grid Classes="level" ColumnDefinitions="Auto,*,Auto">
+                <Grid.Resources>
+                  <SolidColorBrush x:Key="SliderTrackValueFill" Color="#9B74F7" />
+                  <SolidColorBrush x:Key="SliderTrackValueFillPointerOver" Color="#AC8AF8" />
+                  <SolidColorBrush x:Key="SliderTrackValueFillPressed" Color="#8A62F0" />
+                  <SolidColorBrush x:Key="SliderThumbBackground" Color="#9B74F7" />
+                  <SolidColorBrush x:Key="SliderThumbBackgroundPointerOver" Color="#AC8AF8" />
+                  <SolidColorBrush x:Key="SliderThumbBackgroundPressed" Color="#8A62F0" />
+                </Grid.Resources>
+                <ic:SymbolIcon Symbol="CircleHalfFill" Foreground="#9B74F7" />
+                <Slider Grid.Column="1" Name="ConSlider" Minimum="20" Maximum="100" />
+                <TextBlock Grid.Column="2" Name="ConText" Classes="val" Text="–" />
+              </Grid>
+              <TextBlock Name="ConHint" Classes="caption" Text="This monitor doesn't report contrast." IsVisible="False" Margin="32,0,0,4" />
+              <Button Name="AutoBtn" Classes="ghost" IsVisible="False" HorizontalAlignment="Center" Padding="8,4">
+                <StackPanel Orientation="Horizontal" Spacing="6"><ic:SymbolIcon Symbol="ArrowReset" FontSize="15" Foreground="#3D8BF2" /><TextBlock Text="Back to automatic" FontSize="13" /></StackPanel>
+              </Button>
+            </StackPanel>
+          </Border>
+
+          <!-- curve -->
+          <Border Classes="card">
+            <StackPanel Spacing="8">
+              <Grid ColumnDefinitions="Auto,*,Auto">
+                <ic:SymbolIcon Symbol="DataTrending" FontSize="18" />
+                <TextBlock Grid.Column="1" Classes="title" Text="Your curve" Margin="10,0" VerticalAlignment="Center" />
+                <TextBlock Grid.Column="2" Name="CurveInfo" Classes="caption" VerticalAlignment="Center" />
+              </Grid>
+              <local:CurveView Name="Curve" Height="96" />
+            </StackPanel>
+          </Border>
+        </StackPanel>
+      </ScrollViewer>
+    </DockPanel>
+
+    <!-- ================= Settings ================= -->
+    <DockPanel Name="SettingsPage" Margin="16" IsVisible="False">
+      <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="6" Margin="0,0,0,14">
+        <Button Name="BackBtn" Classes="ghost"><ic:SymbolIcon Name="BackIcon" Symbol="ArrowLeft" FontSize="16" /></Button>
+        <TextBlock Text="Settings" FontSize="20" FontWeight="SemiBold" VerticalAlignment="Center" />
+      </StackPanel>
+      <ScrollViewer>
+        <StackPanel Spacing="14" Margin="0,0,14,0">  <!-- gutter: the scrollbar must not sit on the cards -->
+
+          <!-- response -->
+          <Border Classes="section">
+            <StackPanel>
+              <ToggleButton Classes="sechead" Name="SecResponse">
+                <Grid ColumnDefinitions="*,Auto"><StackPanel Classes="sechead"><Border Classes="tile orange"><ic:SymbolIcon Symbol="Gauge" /></Border><TextBlock Text="Response" /></StackPanel><ic:SymbolIcon Grid.Column="1" Classes="chev" Symbol="ChevronDown" /></Grid>
+              </ToggleButton>
+              <StackPanel IsVisible="{Binding #SecResponse.IsChecked}" Margin="0,6,0,0">
+              <Border Classes="seg" Margin="0,2,0,8">
+                <Grid ColumnDefinitions="*,*,*">
+                  <ToggleButton Name="SpeedCalm"><StackPanel Orientation="Horizontal" Spacing="6"><ic:SymbolIcon Symbol="LeafTwo" FontSize="14" /><TextBlock Text="Calm" /></StackPanel></ToggleButton>
+                  <ToggleButton Grid.Column="1" Name="SpeedBalanced"><TextBlock Text="Balanced" /></ToggleButton>
+                  <ToggleButton Grid.Column="2" Name="SpeedFast"><StackPanel Orientation="Horizontal" Spacing="6"><ic:SymbolIcon Symbol="Flash" FontSize="14" /><TextBlock Text="Fast" /></StackPanel></ToggleButton>
+                </Grid>
+              </Border>
+              <Grid Classes="row" ColumnDefinitions="Auto,*,Auto">
+                <ic:SymbolIcon Symbol="SlideSize" />
+                <TextBlock Grid.Column="1" Text="Smallest change" />
+                <TextBlock Grid.Column="2" Name="MinChangeText" Classes="caption" />
+              </Grid>
+              <Slider Name="MinChangeSlider" Minimum="1" Maximum="10" TickFrequency="1" IsSnapToTickEnabled="True" Margin="30,-12,0,0" />
+              <Separator />
+              <Grid Classes="row" ColumnDefinitions="Auto,*,Auto">
+                <ic:SymbolIcon Symbol="ArrowAutofitWidth" />
+                <TextBlock Grid.Column="1" Text="Brightness range" />
+                <TextBlock Grid.Column="2" Name="RangeText" Classes="caption" />
+              </Grid>
+              <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto" Margin="30,-12,0,0" ColumnSpacing="10">
+                <ic:SymbolIcon Symbol="BrightnessLow" FontSize="16" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                <Slider Grid.Column="1" Name="BriMinSlider" Minimum="0" Maximum="100" TickFrequency="5" IsSnapToTickEnabled="True" />
+                <ic:SymbolIcon Grid.Row="1" Symbol="BrightnessHigh" FontSize="16" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                <Slider Grid.Row="1" Grid.Column="1" Name="BriMaxSlider" Minimum="0" Maximum="100" TickFrequency="5" IsSnapToTickEnabled="True" />
+              </Grid>
+              </StackPanel>
+            </StackPanel>
+          </Border>
+
+          <!-- startup and behavior -->
+          <Border Classes="section">
+            <Border.Resources>
+              <SolidColorBrush x:Key="ToggleSwitchFillOn" Color="#3D8BF2" />
+              <SolidColorBrush x:Key="ToggleSwitchFillOnPointerOver" Color="#5A9DF4" />
+              <SolidColorBrush x:Key="ToggleSwitchFillOnPressed" Color="#3D8BF2" />
+            </Border.Resources>
+            <StackPanel>
+              <ToggleButton Classes="sechead" Name="SecStartup">
+                <Grid ColumnDefinitions="*,Auto"><StackPanel Classes="sechead"><Border Classes="tile blue"><ic:SymbolIcon Symbol="Power" /></Border><TextBlock Text="Startup &amp; behavior" /></StackPanel><ic:SymbolIcon Grid.Column="1" Classes="chev" Symbol="ChevronDown" /></Grid>
+              </ToggleButton>
+              <StackPanel IsVisible="{Binding #SecStartup.IsChecked}" Margin="0,6,0,0">
+              <Grid Classes="row" ColumnDefinitions="Auto,*,Auto">
+                <ic:SymbolIcon Symbol="LockOpen" />
+                <TextBlock Grid.Column="1" Text="Before you sign in" />
+                <Border Grid.Column="2" Name="ServicePill" Classes="pill" Background="#2DB467" BorderBrush="#2DB467" VerticalAlignment="Center">
+                  <TextBlock Name="ServiceText" Text="Active" Foreground="#06240F" />
+                </Border>
+              </Grid>
+              <Separator />
+              <Grid Classes="row" ColumnDefinitions="Auto,*,Auto">
+                <ic:SymbolIcon Symbol="WindowAd" />
+                <TextBlock Grid.Column="1" Text="Show brightness bar" />
+                <ToggleSwitch Grid.Column="2" Name="HudSwitch" OnContent="" OffContent="" />
+              </Grid>
+              <Separator />
+              <Grid Classes="row" ColumnDefinitions="Auto,*,Auto">
+                <ic:SymbolIcon Symbol="Rocket" />
+                <TextBlock Grid.Column="1" Text="Start with Windows" />
+                <ToggleSwitch Grid.Column="2" Name="AppStartSwitch" OnContent="" OffContent="" />
+              </Grid>
+              </StackPanel>
+            </StackPanel>
+          </Border>
+
+          <!-- movies and colors: values the app (GPU ramp, NVIDIA vibrance) and the engine (brightness) read -->
+          <Border Classes="section">
+            <StackPanel>
+              <ToggleButton Classes="sechead" Name="SecMovies">
+                <Grid ColumnDefinitions="*,Auto"><StackPanel Classes="sechead"><Border Classes="tile teal"><ic:SymbolIcon Symbol="MoviesAndTv" /></Border><TextBlock Text="Movies &amp; colors" /></StackPanel><ic:SymbolIcon Grid.Column="1" Classes="chev" Symbol="ChevronDown" /></Grid>
+              </ToggleButton>
+              <StackPanel IsVisible="{Binding #SecMovies.IsChecked}" Margin="0,6,0,0">
+              <Grid Classes="row" ColumnDefinitions="Auto,*,Auto">
+                <ic:SymbolIcon Symbol="Color" />
+                <TextBlock Grid.Column="1" Text="Smart colors" />
+                <ToggleSwitch Grid.Column="2" Name="ColorSwitch" OnContent="" OffContent="" />
+              </Grid>
+              <Separator />
+              <Grid Classes="row" ColumnDefinitions="Auto,*,Auto">
+                <ic:SymbolIcon Symbol="WeatherMoon" />
+                <TextBlock Grid.Column="1" Text="Night warmth" />
+                <TextBlock Grid.Column="2" Name="NightKText" Classes="caption" FlowDirection="LeftToRight" />
+              </Grid>
+              <Slider Name="NightKSlider" Minimum="0" Maximum="35" TickFrequency="1" IsSnapToTickEnabled="True" Margin="30,-12,0,0" />  <!-- warmth: 6500 K minus 100 K per step, so right = warmer -->
+              <Separator />
+              <Grid Classes="row" ColumnDefinitions="Auto,*,Auto">
+                <ic:SymbolIcon Symbol="Timer" />
+                <TextBlock Grid.Column="1" Text="Calmer in movies and games" />
+                <ToggleSwitch Grid.Column="2" Name="FsSlowSwitch" OnContent="" OffContent="" />
+              </Grid>
+              <Separator />
+              <Grid Classes="row" ColumnDefinitions="Auto,*,Auto">
+                <ic:SymbolIcon Symbol="BrightnessHigh" />
+                <TextBlock Grid.Column="1" Text="Movie brightness" />
+                <TextBlock Grid.Column="2" Name="FsBoostText" Classes="caption" FlowDirection="LeftToRight" />
+              </Grid>
+              <Slider Name="FsBoostSlider" Minimum="0" Maximum="30" TickFrequency="1" IsSnapToTickEnabled="True" Margin="30,-12,0,0" />
+              <Separator />
+              <Grid Classes="row" ColumnDefinitions="Auto,*,Auto">
+                <ic:SymbolIcon Symbol="DarkTheme" />
+                <TextBlock Grid.Column="1" Text="Shadow detail" />
+                <TextBlock Grid.Column="2" Name="LiftText" Classes="caption" FlowDirection="LeftToRight" />
+              </Grid>
+              <Slider Name="LiftSlider" Minimum="0" Maximum="30" TickFrequency="1" IsSnapToTickEnabled="True" Margin="30,-12,0,0" />
+              <Separator />
+              <Grid Classes="row" ColumnDefinitions="Auto,*,Auto">
+                <ic:SymbolIcon Symbol="WeatherSunny" />
+                <TextBlock Grid.Column="1" Text="Highlights" />
+                <TextBlock Grid.Column="2" Name="PunchText" Classes="caption" FlowDirection="LeftToRight" />
+              </Grid>
+              <Slider Name="PunchSlider" Minimum="0" Maximum="60" TickFrequency="5" IsSnapToTickEnabled="True" Margin="30,-12,0,0" />
+              <Separator />
+              <Grid Classes="row" ColumnDefinitions="Auto,*,Auto">
+                <ic:SymbolIcon Symbol="Drop" />
+                <TextBlock Grid.Column="1" Text="Vibrance" />
+                <TextBlock Grid.Column="2" Name="VibText" Classes="caption" FlowDirection="LeftToRight" />
+              </Grid>
+              <Slider Name="VibSlider" Minimum="0" Maximum="40" TickFrequency="1" IsSnapToTickEnabled="True" Margin="30,-12,0,0" />
+              </StackPanel>
+            </StackPanel>
+          </Border>
+
+          <!-- learning -->
+          <Border Classes="section">
+            <Border.Resources>
+              <SolidColorBrush x:Key="ToggleSwitchFillOn" Color="#9B74F7" />
+              <SolidColorBrush x:Key="ToggleSwitchFillOnPointerOver" Color="#AC8AF8" />
+              <SolidColorBrush x:Key="ToggleSwitchFillOnPressed" Color="#9B74F7" />
+            </Border.Resources>
+            <StackPanel>
+              <ToggleButton Classes="sechead" Name="SecLearning">
+                <Grid ColumnDefinitions="*,Auto"><StackPanel Classes="sechead"><Border Classes="tile purple"><ic:SymbolIcon Symbol="Brain" /></Border><TextBlock Text="Learning" /></StackPanel><ic:SymbolIcon Grid.Column="1" Classes="chev" Symbol="ChevronDown" /></Grid>
+              </ToggleButton>
+              <StackPanel IsVisible="{Binding #SecLearning.IsChecked}" Margin="0,6,0,0">
+              <Grid Classes="row" ColumnDefinitions="Auto,*,Auto">
+                <ic:SymbolIcon Symbol="CircleHalfFill" />
+                <TextBlock Grid.Column="1" Text="Learn contrast too" />
+                <ToggleSwitch Grid.Column="2" Name="ConLearnSwitch" OnContent="" OffContent="" />
+              </Grid>
+              <Separator Name="Day1Sep" />
+              <Grid Name="Day1Row" Classes="row" ColumnDefinitions="Auto,*,Auto">
+                <ic:SymbolIcon Symbol="CalendarClock" />
+                <TextBlock Grid.Column="1" Text="Fast learning (first week)" />
+                <TextBlock Grid.Column="2" Name="Day1Text" Classes="caption" />
+              </Grid>
+              <Separator />
+              <Grid Classes="row" ColumnDefinitions="Auto,*,Auto">
+                <ic:SymbolIcon Symbol="Delete" />
+                <TextBlock Grid.Column="1" Text="Reset learning" />
+                <Button Grid.Column="2" Name="ResetBtn" Content="Reset" />
+              </Grid>
+              </StackPanel>
+            </StackPanel>
+          </Border>
+
+          <!-- sensor -->
+          <Border Classes="section">
+            <StackPanel>
+              <ToggleButton Classes="sechead" Name="SecSensor">
+                <Grid ColumnDefinitions="*,Auto"><StackPanel Classes="sechead"><Border Classes="tile teal"><ic:SymbolIcon Symbol="DeveloperBoard" /></Border><TextBlock Text="Sensor" /></StackPanel><ic:SymbolIcon Grid.Column="1" Classes="chev" Symbol="ChevronDown" /></Grid>
+              </ToggleButton>
+              <StackPanel IsVisible="{Binding #SecSensor.IsChecked}" Margin="0,6,0,0">
+              <Grid Classes="row" ColumnDefinitions="Auto,*,Auto">
+                <ic:SymbolIcon Symbol="PlugConnected" />
+                <TextBlock Grid.Column="1" Text="VEML7700" />
+                <Border Grid.Column="2" Name="SensorPill" Classes="pill" Background="#2DB467" BorderBrush="#2DB467" VerticalAlignment="Center">
+                  <TextBlock Name="SensorPillText" Text="Connected" Foreground="#06240F" />
+                </Border>
+              </Grid>
+              <Separator />
+              <Grid Classes="row" ColumnDefinitions="Auto,*">
+                <ic:SymbolIcon Symbol="Pulse" />
+                <TextBlock Grid.Column="1" Text="Read speed" />
+              </Grid>
+              <Border Classes="seg subseg">
+                <Grid ColumnDefinitions="*,*,*">
+                  <ToggleButton Name="RateSaver"><StackPanel Orientation="Horizontal" Spacing="6"><ic:SymbolIcon Symbol="LeafTwo" FontSize="14" /><TextBlock Text="Saver" /></StackPanel></ToggleButton>
+                  <ToggleButton Grid.Column="1" Name="RateNormal"><TextBlock Text="Normal" /></ToggleButton>
+                  <ToggleButton Grid.Column="2" Name="RateFast"><StackPanel Orientation="Horizontal" Spacing="6"><ic:SymbolIcon Symbol="Flash" FontSize="14" /><TextBlock Text="Fast" /></StackPanel></ToggleButton>
+                </Grid>
+              </Border>
+              <Separator />
+              <Grid Classes="row" ColumnDefinitions="Auto,*,Auto">
+                <ic:SymbolIcon Symbol="TargetArrow" />
+                <TextBlock Grid.Column="1" Text="Lux correction" />
+                <TextBlock Grid.Column="2" Name="LuxScaleText" Classes="caption" />
+              </Grid>
+              <Slider Name="LuxScaleSlider" Minimum="0.5" Maximum="2" TickFrequency="0.05" IsSnapToTickEnabled="True" Margin="30,-12,0,0" />
+              </StackPanel>
+            </StackPanel>
+          </Border>
+
+          <!-- language and version -->
+          <Border Classes="section">
+            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+              <Border Classes="tile green"><ic:SymbolIcon Symbol="LocalLanguage" /></Border>
+              <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                <TextBlock Text="Language" FontSize="15" FontWeight="SemiBold" />
+                <TextBlock Name="AboutText" Classes="desc" />
+              </StackPanel>
+              <ComboBox Grid.Column="2" Name="LanguageBox" MinWidth="118" SelectedIndex="0" VerticalAlignment="Center">
+                <ComboBoxItem Content="English" />
+                <ComboBoxItem Content="فارسی" />
+              </ComboBox>
+            </Grid>
+          </Border>
+        </StackPanel>
+      </ScrollViewer>
+    </DockPanel>
+  </Panel>
+</Window>
