@@ -1,16 +1,24 @@
 using System;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
+using System.Threading.Tasks;
+using Windows.Media;
+using Windows.Media.Control;
 
 namespace AutoBrightness.App;
 
 /// "Is a movie on?" Fullscreen (Windows' own notification state: busy, D3D fullscreen, presentation), or the app in
 /// front is the one making sound (a windowed player or browser). Sound is read from Windows' audio meters, the
-/// same way BS1 Cooler does it. Held 15 s, so a pause or VLC's controls flickering fullscreen don't end it.
+/// same way BS1 Cooler does it. Music is not a movie: an app Windows' media controls report as playing music
+/// (Spotify, Media Player...) only counts when fullscreen (user, 2026-12-05). Held 15 s, so a pause or VLC's controls
+/// flickering fullscreen don't end it.
 public static class Movie
 {
     private const double HoldS = 15;
     private static DateTime seen = DateTime.MinValue;
+    private static GlobalSystemMediaTransportControlsSessionManager? media;
+
+    static Movie() => Task.Run(async () => { try { media = await GlobalSystemMediaTransportControlsSessionManager.RequestAsync(); } catch (Exception) { } });
 
     public static bool Check()
     {
@@ -28,9 +36,22 @@ public static class Movie
             if (fg == 0 || fg == Environment.ProcessId) return false;
             string name = Process.GetProcessById((int)fg).ProcessName;
             foreach (uint pid in SoundPids())
-                if (pid == fg || Process.GetProcessById((int)pid).ProcessName == name) return true;
+                if (pid == fg || Process.GetProcessById((int)pid).ProcessName == name) return !PlaysMusic(name);
         }
         catch (Exception e) when (e is COMException or ArgumentException or InvalidOperationException) { }
+        return false;
+    }
+
+    /// Windows' media controls say this app is playing music (its session id carries the exe name, e.g. Spotify.exe).
+    private static bool PlaysMusic(string process)
+    {
+        try
+        {
+            foreach (var s in media?.GetSessions() ?? (System.Collections.Generic.IReadOnlyList<GlobalSystemMediaTransportControlsSession>)Array.Empty<GlobalSystemMediaTransportControlsSession>())
+                if (s.SourceAppUserModelId.Contains(process, StringComparison.OrdinalIgnoreCase) && s.GetPlaybackInfo().PlaybackType == MediaPlaybackType.Music)
+                    return true;
+        }
+        catch (Exception) { }   // the session list changed under us
         return false;
     }
 

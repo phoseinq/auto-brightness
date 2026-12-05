@@ -207,7 +207,7 @@ public partial class MainWindow : Window
         if (!dragging)
         {
             MinChangeSlider.Value = int.Parse(Set("min_change", "2"));
-            KeyStepSlider.Value = int.Parse(Set("key_step", "5"));
+            KeyStepSlider.Value = int.Parse(Set("key_step", "2"));
             BriMinSlider.Value = int.Parse(Set("bri_min", "5"));
             BriMaxSlider.Value = int.Parse(Set("bri_max", "100"));
             LuxScaleSlider.Value = double.Parse(Set("lux_scale", "1.0"), CultureInfo.InvariantCulture);

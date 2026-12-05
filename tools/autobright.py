@@ -42,6 +42,7 @@ FS_TAU_MULT, FS_SMOOTH_TIME, FS_HYST = 4.0, 3.0, 10   # fullscreen app: slow and
 FS_BOOST = 10                      # movie: default +% brightness over the curve (setting fs_boost). Colors: the app
 HOLD_DECADES = 0.15                # a manual change is held until room light moves > ~40 % (x/÷ 1.41)
 WIN_KEY_STEP = 10                  # Windows moves its brightness 10 % per brightness key press
+KEY_RESYNC_S = 2.5                 # s after the last key press: Windows' value put back in line (its flyout is gone)
 GRACE_S = 30.0                     # after start / wake: outside changes are adopted, never held or learned
 KEY_FADE_S = 0.7                   # s, Fn key / slider change fades over this
 ECHO_S = 3.0                       # s, a WMI event equal to our own windows_sync value is our echo
@@ -99,7 +100,7 @@ SETTINGS = {
     "lang": ("en", _choice({"fa", "en"})),
     "color": (1, _int(0, 1)),      # read by the app: warmer at night, movie look (GPU ramp + NVIDIA vibrance)
     "fs_boost": (FS_BOOST, _int(0, 30)),       # movie: + % brightness
-    "key_step": (5, _int(1, 10)),             # % per brightness key press (Windows itself uses 10; user: smaller)
+    "key_step": (2, _int(1, 10)),             # % per brightness key press (Windows itself uses 10; user: 2)
     "night_k": (4500, _int(3000, 6500)),      # app: white point at night, K
     "movie_lift": (20, _int(0, 30)),          # app: shadow lift at full room light, % of the exponent
     "movie_punch": (30, _int(0, 60)),         # app: highlight punch, %
@@ -203,6 +204,35 @@ def key_step(v, before, cur, step):
     if d and d % WIN_KEY_STEP == 0:
         return max(0, min(100, cur + d // WIN_KEY_STEP * step))
     return v
+
+
+class KeySteps:
+    """Brightness keys at our own step. Windows moves its value 10 per press and shows it in its flyout; each press
+    is taken as a direction only, measured from Windows' previous value. Windows is put back in line only after the
+    presses stop: correcting it at once made its bar jump back and the next press start from the wrong number
+    (user, 2026-12-05). At 0 or 100 it is corrected at once, so the next press still registers."""
+
+    def __init__(self):
+        self.win, self.resync_at = None, None
+
+    def press(self, v, cur, step, now):
+        """Returns (value for the monitor, correct Windows now?)."""
+        before = cur if self.win is None else self.win
+        self.win = v
+        stepped = key_step(v, before, cur, step)
+        if stepped == v:
+            self.resync_at = None
+            return stepped, False
+        if v in (0, 100):
+            return stepped, True
+        self.resync_at = now + KEY_RESYNC_S
+        return stepped, False
+
+    def synced(self, v):
+        self.win, self.resync_at = int(v), None
+
+    def due(self, now):
+        return self.resync_at is not None and now >= self.resync_at
 
 
 def smooth(lf, lux, dt, mult=1.0, up=None, down=None):
@@ -388,7 +418,7 @@ class Channel:
         hi = self.hi if hi is None else hi
         return min(hi, int(round(curve(self.model, 10 ** lf, self.lo if lo is None else lo, hi))) + self.boost)
 
-    def manual(self, v, lf, now, learn_it, commit_s):
+    def manual(self, v, lf, now, learn_it, commit_s, undo=2):
         """The user set v (key, slider, other program). Fade there; hold it; learn it after commit_s.
         Putting it back near what auto wants within the window is an undo: nothing is learned."""
         v = max(0, min(100, int(v)))
@@ -397,7 +427,7 @@ class Channel:
         self.moving, self.fol, self.cur = False, Follower(v), v
         if not learn_it or lf is None:
             return "set"
-        if abs(v - self.target) <= 2:
+        if abs(v - self.target) <= undo:
             undone = self.hold is not None
             self.hold = self.pending = None
             return "undone" if undone else "auto"
@@ -649,11 +679,14 @@ def run(dry):
     save()
     last_sync = None
 
+    ks = KeySteps()
+
     def sync_win(v):
         nonlocal last_sync
         if not dry:
             windows_sync(v)
             last_sync = (int(v), time.monotonic())
+            ks.synced(v)
 
     sync_win(b0)
     keys = KeyEvents()
@@ -798,13 +831,18 @@ def run(dry):
                     log("brightness event %d%% during startup grace: ignored" % v)
                     sync_win(bri.wr.want)
                     continue
-                stepped = key_step(v, last_sync[0] if last_sync else bri.cur, bri.cur, cfg["key_step"])
-                res = bri.manual(stepped, lf, now, smart, commit_s)
-                if stepped != v:
-                    sync_win(stepped)                         # Windows' own slider shows our smaller step
+                stepped, sync_now = ks.press(v, bri.cur, cfg["key_step"], now)
+                # "back to automatic" only on the automatic value itself when a key step is that small: a 2 %
+                # press away from it must not count as an undo
+                res = bri.manual(stepped, lf, now, smart, commit_s, undo=min(2, cfg["key_step"] - 1) if stepped != v else 2)
+                if sync_now:
+                    sync_win(stepped)
                 next_learn = now + LEARN_POLL + KEY_FADE_S
                 if res in ("held", "undone"):
                     log("key %d%% -> %d%%: %s" % (v, stepped, res))
+
+            if ks.due(now):                                   # presses over: Windows' bar to the real value
+                sync_win(bri.cur)
 
             # ---- automatic -------------------------------------------------------------------------
             if lf is not None:
@@ -961,6 +999,15 @@ def selftest():
     assert ch.manual(80, lf0, 30.0, False, 15) == "set" and ch.hold is None   # manual mode: nothing learned
     assert [key_step(60, 50, 50, 5), key_step(40, 50, 50, 5), key_step(70, 50, 50, 5)] == [55, 45, 60]   # keys: 5 % a press
     assert key_step(57, 50, 50, 5) == 57 and key_step(100, 95, 95, 5) == 100 and key_step(0, 10, 3, 5) == 0  # slider / ends
+    ks = KeySteps()                                           # a quick burst: Windows +10s, monitor +5s, no snap back
+    ks.synced(50)
+    assert ks.press(60, 50, 5, 0.0) == (55, False) and ks.press(70, 55, 5, 0.3) == (60, False) and not ks.due(2.0)
+    assert ks.due(2.9) and ks.press(80, 60, 5, 0.6)[0] == 65 and ks.press(90, 65, 5, 0.9) == (70, False)
+    assert ks.press(100, 70, 5, 1.2) == (75, True)                       # at the top: Windows corrected at once
+    ks.synced(75)
+    assert ks.press(57, 75, 5, 5.0) == (57, False) and not ks.due(9.0)     # the Windows slider: taken as is
+    ch.target, ch.hold, ch.pending = 50, None, None                # a 2 % key step away from auto is held, not undone
+    assert ch.manual(52, lf0, 60.0, True, 15, undo=1) == "held" and ch.manual(50, lf0, 61.0, True, 15, undo=1) == "undone"
     plain = ch.goal(lf0)
     ch.boost = FS_BOOST                                       # movie: brighter, and a movie-time change
     assert ch.goal(lf0) == min(100, plain + FS_BOOST) and ch.goal(math.log10(1e5)) == 100   # ... is learned without it
