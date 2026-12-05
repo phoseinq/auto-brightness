@@ -140,6 +140,7 @@ The installer has everything it needs, including .NET and Python. It adds a Wind
 - **Tray icon:** click it to open the window. The sun in the icon fills up with the brightness. A small play badge means movie mode is on.
 - **Top switch:** automatic on or off.
 - **Sliders:** set brightness and contrast yourself. Keep a change for a few seconds and it's learned.
+- **Brightness keys:** each press moves the monitor 2% (change it in **Settings → Response**), and Windows' own brightness bar follows.
 - **Your curve:** what it has learned so far.
 - **Teach:** add points on purpose.
 - **Settings:** everything else, in folded sections.
