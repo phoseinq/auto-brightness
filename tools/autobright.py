@@ -213,14 +213,18 @@ class KeySteps:
     def __init__(self):
         self.win, self.prev = None, None
 
-    def press(self, v, cur, step):
-        """Returns (value for the monitor, set Windows to it now?)."""
+    def peek(self, v, cur, step):
+        """The value a key press to `v` means, or None when it is not a key press. Changes nothing."""
         for base in (self.win, self.prev):
             if base is not None and v != base and (v - base) % WIN_KEY_STEP == 0:
-                self.prev = v
-                return max(0, min(100, cur + (v - base) // WIN_KEY_STEP * step)), True
+                return max(0, min(100, cur + (v - base) // WIN_KEY_STEP * step))
+        return None
+
+    def press(self, v, cur, step):
+        """Returns (value for the monitor, set Windows to it now?)."""
+        stepped = self.peek(v, cur, step)
         self.prev = v
-        return v, False                                       # the Windows slider or another app: taken as is
+        return (v, False) if stepped is None else (stepped, True)   # None: the Windows slider or another app
 
     def synced(self, v):
         self.win = int(v)
@@ -485,9 +489,13 @@ class WinSync:
               "WmiMonitorBrightnessMethods -EA SilentlyContinue } } }")
 
     def __init__(self, bind):
-        self.bind, self.p = bind, None
+        self.bind, self.p, self.lock = bind, None, threading.Lock()
 
     def __call__(self, v):
+        with self.lock:                                       # the key thread and the main loop both write
+            self._send(v)
+
+    def _send(self, v):
         for _ in range(2):                                    # a dead helper (WMI hiccup, session change): restart once
             try:
                 if self.p is None or self.p.poll() is not None:
@@ -527,8 +535,8 @@ class KeyEvents:
     """Brightness the user set with the Fn keys / Windows slider, from keyevents.ps1 (one WMI event per line).
     Restarted if it dies (WMI not ready at boot, service restart); dies with the engine (job object)."""
 
-    def __init__(self):
-        self.q, self.p, self.next_try = queue.Queue(), None, 0.0
+    def __init__(self, fast=None):
+        self.q, self.p, self.next_try, self.fast = queue.Queue(), None, 0.0, fast
         try:
             self.bind = kill_with_us()
         except OSError:
@@ -556,9 +564,15 @@ class KeyEvents:
     def _pump(self, p):
         for ln in p.stdout:
             try:
-                self.q.put(int(ln.strip()))
+                v = int(ln.strip())
             except ValueError:
-                pass
+                continue
+            if self.fast:
+                try:
+                    self.fast(v)
+                except Exception as e:                        # never lose the event over the shortcut
+                    log("key shortcut failed: %s" % e)
+            self.q.put(v)
 
 
 def single_instance():
@@ -698,8 +712,19 @@ def run(dry):
             last_sync = (int(v), time.monotonic())
             ks.synced(v)
 
+    def fast_key(v):
+        """Key thread: put Windows back the moment the laptop's +10 arrives. Waiting for the main loop (a tick, up
+        to 60 ms, measured 65-80 ms in all) left the +10 on Windows' bar long enough to see (user, 2026-12-05).
+        The main loop still does the rest (monitor, learning) with the same numbers."""
+        now_ = time.monotonic()
+        if dry or now_ < grace_until or (last_sync and v == last_sync[0] and now_ - last_sync[1] < ECHO_S):
+            return
+        stepped = ks.peek(v, bri.cur, cfg["key_step"])
+        if stepped is not None:
+            windows_sync(stepped)
+
     sync_win(b0)
-    keys = KeyEvents()
+    keys = KeyEvents(fast_key)
     log("start: brightness %d%%, contrast %s, model %s, %d+%d points, day 1 %s" % (
         b0, c0, describe(bri.model), len(bri.samples), len(con.samples),
         "on" if time.time() < state["day1_until"] else "over"))
