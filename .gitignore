@@ -24,5 +24,7 @@ installer/stage/
 installer/dl/
 installer/out/
 docs/*
+!docs/header.svg
 !docs/screenshots/
-docs/screenshots/*-icon.png
+docs/screenshots/*
+!docs/screenshots/app.png
