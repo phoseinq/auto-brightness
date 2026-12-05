@@ -41,6 +41,7 @@ WEIGHT_DAY1 = 2.0
 FS_TAU_MULT, FS_SMOOTH_TIME, FS_HYST = 4.0, 3.0, 10   # fullscreen app: slow and only for big changes
 FS_BOOST = 10                      # movie: default +% brightness over the curve (setting fs_boost). Colors: the app
 HOLD_DECADES = 0.15                # a manual change is held until room light moves > ~40 % (x/÷ 1.41)
+WIN_KEY_STEP = 10                  # Windows moves its brightness 10 % per brightness key press
 GRACE_S = 30.0                     # after start / wake: outside changes are adopted, never held or learned
 KEY_FADE_S = 0.7                   # s, Fn key / slider change fades over this
 ECHO_S = 3.0                       # s, a WMI event equal to our own windows_sync value is our echo
@@ -98,6 +99,7 @@ SETTINGS = {
     "lang": ("en", _choice({"fa", "en"})),
     "color": (1, _int(0, 1)),      # read by the app: warmer at night, movie look (GPU ramp + NVIDIA vibrance)
     "fs_boost": (FS_BOOST, _int(0, 30)),       # movie: + % brightness
+    "key_step": (5, _int(1, 10)),             # % per brightness key press (Windows itself uses 10; user: smaller)
     "night_k": (4500, _int(3000, 6500)),      # app: white point at night, K
     "movie_lift": (20, _int(0, 30)),          # app: shadow lift at full room light, % of the exponent
     "movie_punch": (30, _int(0, 60)),         # app: highlight punch, %
@@ -192,6 +194,15 @@ def still_holding(hold, lf):
     """A manual choice made at log-lux `hold` stays in force until the room light really changes. Without this
     the curve, averaged over many points, pulls the screen straight back (bug found 2026-12-04)."""
     return hold is not None and abs(lf - hold) <= HOLD_DECADES
+
+
+def key_step(v, before, cur, step):
+    """A brightness key moved Windows by a multiple of 10 from what we last set it to: use it as a direction only,
+    `step` % per press from where the monitor is. Anything else (the Windows slider, other apps) is taken as is."""
+    d = v - before
+    if d and d % WIN_KEY_STEP == 0:
+        return max(0, min(100, cur + d // WIN_KEY_STEP * step))
+    return v
 
 
 def smooth(lf, lux, dt, mult=1.0, up=None, down=None):
@@ -787,10 +798,13 @@ def run(dry):
                     log("brightness event %d%% during startup grace: ignored" % v)
                     sync_win(bri.wr.want)
                     continue
-                res = bri.manual(v, lf, now, smart, commit_s)
+                stepped = key_step(v, last_sync[0] if last_sync else bri.cur, bri.cur, cfg["key_step"])
+                res = bri.manual(stepped, lf, now, smart, commit_s)
+                if stepped != v:
+                    sync_win(stepped)                         # Windows' own slider shows our smaller step
                 next_learn = now + LEARN_POLL + KEY_FADE_S
                 if res in ("held", "undone"):
-                    log("key %d%%: %s" % (v, res))
+                    log("key %d%% -> %d%%: %s" % (v, stepped, res))
 
             # ---- automatic -------------------------------------------------------------------------
             if lf is not None:
@@ -945,6 +959,8 @@ def selftest():
     ch.manual(65, lf0, 20.0, True, 15)
     assert ch.manual(51, lf0, 22.0, True, 15) == "undone" and ch.hold is None and ch.pending is None
     assert ch.manual(80, lf0, 30.0, False, 15) == "set" and ch.hold is None   # manual mode: nothing learned
+    assert [key_step(60, 50, 50, 5), key_step(40, 50, 50, 5), key_step(70, 50, 50, 5)] == [55, 45, 60]   # keys: 5 % a press
+    assert key_step(57, 50, 50, 5) == 57 and key_step(100, 95, 95, 5) == 100 and key_step(0, 10, 3, 5) == 0  # slider / ends
     plain = ch.goal(lf0)
     ch.boost = FS_BOOST                                       # movie: brighter, and a movie-time change
     assert ch.goal(lf0) == min(100, plain + FS_BOOST) and ch.goal(math.log10(1e5)) == 100   # ... is learned without it

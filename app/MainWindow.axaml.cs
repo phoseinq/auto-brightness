@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Reflection;
@@ -95,6 +96,7 @@ public partial class MainWindow : Window
         Seg(new[] { SpeedCalm, SpeedBalanced, SpeedFast }, new[] { "calm", "balanced", "fast" }, v => eng.Send("set speed " + v));
         Seg(new[] { RateSaver, RateNormal, RateFast }, new[] { "saver", "normal", "fast" }, v => eng.Send("set sensor_rate " + v));
         Slider(MinChangeSlider, v => eng.Send($"set min_change {v}"), v => MinChangeText.Text = $"{v}%");
+        Slider(KeyStepSlider, v => eng.Send($"set key_step {v}"), v => KeyStepText.Text = $"{v}%");
         Slider(BriMinSlider, v => eng.Send($"set bri_min {v}"), _ => RangeLabel());
         Slider(BriMaxSlider, v => eng.Send($"set bri_max {v}"), _ => RangeLabel());
         LuxScaleSlider.ValueChanged += (_, _) => LuxScaleText.Text = $"{LuxScaleSlider.Value * 100:0}%";   // "×1.00" turned into "1.00×" in RTL
@@ -116,10 +118,29 @@ public partial class MainWindow : Window
         AboutText.Text = $"Auto Brightness {Assembly.GetExecutingAssembly().GetName().Version?.ToString(3)}";
     }
 
+    // What the user just set on a slider: shown (thumb and %) until the engine's value gets there, or 3 s. The
+    // status poll (150 ms) and the engine's fade after release otherwise pulled the number back and forth.
+    private readonly Dictionary<Slider, (int v, DateTime until)> userSet = new();
+
+    private int Shown(Slider s, int engine)
+    {
+        if (userSet.TryGetValue(s, out var u))
+        {
+            if (dragging || (u.v != engine && DateTime.Now < u.until)) return u.v;
+            userSet.Remove(s);
+        }
+        return engine;
+    }
+
     // one command when the drag ends, not one per pixel (BS1 Cooler)
     private void Slider(Slider s, Action<int> send, Action<int>? show = null)
     {
-        s.ValueChanged += (_, _) => show?.Invoke((int)Math.Round(s.Value));
+        s.ValueChanged += (_, _) =>
+        {
+            int v = (int)Math.Round(s.Value);
+            if (!loading) userSet[s] = (v, DateTime.Now.AddSeconds(3));
+            show?.Invoke(v);
+        };
         s.AddHandler(PointerPressedEvent, (_, _) => dragging = true, RoutingStrategies.Tunnel, handledEventsToo: true);
         Commit(s, () => send((int)Math.Round(s.Value)));
     }
@@ -161,12 +182,13 @@ public partial class MainWindow : Window
         FsPill.IsVisible = MovieBadge.IsVisible = live && S.Fullscreen;
         SmartSwitch.IsChecked = smart;
 
-        BriText.Text = live ? $"{S.Now}%" : "–";
-        ConText.Text = live && S.ContrastOk ? $"{S.ConNow}%" : "–";
+        int bri = Shown(BriSlider, S.Now), con = Shown(ConSlider, S.ConNow);
+        BriText.Text = live ? $"{bri}%" : "–";
+        ConText.Text = live && S.ContrastOk ? $"{con}%" : "–";
         if (!dragging)
         {
-            BriSlider.Value = S.Now;
-            ConSlider.Value = S.ConNow;
+            BriSlider.Value = bri;
+            ConSlider.Value = con;
         }
         bool conLearn = Set("contrast_learn", "1") == "1";
         ConLearnSwitch.IsChecked = conLearn;
@@ -185,11 +207,13 @@ public partial class MainWindow : Window
         if (!dragging)
         {
             MinChangeSlider.Value = int.Parse(Set("min_change", "2"));
+            KeyStepSlider.Value = int.Parse(Set("key_step", "5"));
             BriMinSlider.Value = int.Parse(Set("bri_min", "5"));
             BriMaxSlider.Value = int.Parse(Set("bri_max", "100"));
             LuxScaleSlider.Value = double.Parse(Set("lux_scale", "1.0"), CultureInfo.InvariantCulture);
         }
         MinChangeText.Text = $"{(int)MinChangeSlider.Value}%";
+        KeyStepText.Text = $"{(int)KeyStepSlider.Value}%";
         RangeLabel();
         FsSlowSwitch.IsChecked = Set("fs_slow", "1") == "1";
         HudSwitch.IsChecked = Set("hud", "0") == "1";

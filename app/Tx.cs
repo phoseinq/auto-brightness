@@ -34,6 +34,7 @@ public static class Tx
         ["Balanced"] = "متعادل",
         ["Fast"] = "سریع",
         ["Smallest change"] = "حداقل تغییر",
+        ["Brightness keys"] = "کلیدهای روشنایی",
         ["Brightness range"] = "محدودهٔ روشنایی",
         ["{0} to {1}%"] = "{0} تا {1}%",
         ["Startup & behavior"] = "شروع و رفتار",

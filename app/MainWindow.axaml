@@ -144,6 +144,13 @@
               <Slider Name="MinChangeSlider" Minimum="1" Maximum="10" TickFrequency="1" IsSnapToTickEnabled="True" Margin="30,-12,0,0" />
               <Separator />
               <Grid Classes="row" ColumnDefinitions="Auto,*,Auto">
+                <ic:SymbolIcon Symbol="Keyboard" />
+                <TextBlock Grid.Column="1" Text="Brightness keys" />
+                <TextBlock Grid.Column="2" Name="KeyStepText" Classes="caption" FlowDirection="LeftToRight" />
+              </Grid>
+              <Slider Name="KeyStepSlider" Minimum="1" Maximum="10" TickFrequency="1" IsSnapToTickEnabled="True" Margin="30,-12,0,0" />
+              <Separator />
+              <Grid Classes="row" ColumnDefinitions="Auto,*,Auto">
                 <ic:SymbolIcon Symbol="ArrowAutofitWidth" />
                 <TextBlock Grid.Column="1" Text="Brightness range" />
                 <TextBlock Grid.Column="2" Name="RangeText" Classes="caption" />
