@@ -18,10 +18,10 @@ public sealed class GpuColor
     private readonly Func<Status> status;
     private readonly DispatcherTimer timer;
     private double kNow = 6500, liftNow, punchNow;
-    private int vibNow, vibBase;
+    private int vibNow, vibBase, vibTick;
     private readonly (double lat, double lon)? place;
     private string? applied;
-    private DateTime appliedAt;
+
     private static readonly string VibFile = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "AutoBrightness", "vibrance-base.txt");
 
@@ -33,7 +33,7 @@ public sealed class GpuColor
         vibNow = Nv.Get() ?? 0;
         vibBase = File.Exists(VibFile) && int.TryParse(File.ReadAllText(VibFile), out int v) ? v : vibNow;
         place = Sun.LoadPlace() ?? Sun.DefaultPlace();
-        timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
+        timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(100) };   // a reset ramp is back within 0.1 s
         timer.Tick += (_, _) => Tick();
     }
 
@@ -69,10 +69,10 @@ public sealed class GpuColor
 
         if (vibNow == vibBase && vibWant == vibBase && Nv.Get() is int real) vibBase = vibWant = vibNow = real;   // user's NVIDIA app changes
         // ease toward the targets: ~2.5 s for a movie starting, the night shift is already an hour long
-        kNow += Math.Clamp(kWant - kNow, -40, 40);
-        liftNow += Math.Clamp(liftWant - liftNow, -0.02, 0.02);
-        punchNow += Math.Clamp((movie ? punch : 0) - punchNow, -0.03, 0.03);
-        if (vibNow != vibWant)
+        kNow = applied == null ? kWant : kNow + Math.Clamp(kWant - kNow, -16, 16);   // at start: straight to it, no white-to-warm fade
+        liftNow += Math.Clamp(liftWant - liftNow, -0.008, 0.008);
+        punchNow += Math.Clamp((movie ? punch : 0) - punchNow, -0.012, 0.012);
+        if (vibNow != vibWant && ++vibTick % 3 == 0)                 // one level per 0.3 s, as before
         {
             if (vibNow == vibBase) File.WriteAllText(VibFile, vibBase.ToString());
             vibNow += Math.Sign(vibWant - vibNow);
@@ -80,11 +80,14 @@ public sealed class GpuColor
             if (vibNow == vibBase) try { File.Delete(VibFile); } catch { }
         }
         string key = $"{kNow:0}/{liftNow:0.000}/{punchNow:0.00}";
-        // again every 10 s: a display change or another program resets the ramp
-        if (key != applied || (DateTime.Now - appliedAt).TotalSeconds > 10)
+        // Windows resets the ramp when the screen wakes from idle (and on display changes): checked every tick and
+        // put back at once. Re-applying only every 10 s showed as a flash of white and back when the mouse moved
+        // after a while (user, 2026-12-05).
+        if (key != applied || !Ramp.IsSet())
         {
+            if (key == applied) Log("color table reset by Windows, put back");
             Ramp.Set(kNow, liftNow, punchNow);
-            applied = key; appliedAt = DateTime.Now;
+            applied = key;
         }
     }
 
@@ -115,9 +118,36 @@ public sealed class GpuColor
         return Math.Clamp(y, 0, 1);
     }
 
+    private static readonly string LogFile = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "AutoBrightness", "app.log");
+
+    private static void Log(string text)
+    {
+        try { File.AppendAllText(LogFile, $"{DateTime.Now:yyyy-MM-dd HH:mm:ss}  {text}\n"); } catch { }
+    }
+
     /// The GPU gamma ramp of every screen: white point gains times the movie tone curve.
     public static class Ramp
     {
+        private static ushort[]? last;
+
+        /// Every screen still has the ramp we set (a few points compared, Windows rounds nothing here).
+        public static bool IsSet()
+        {
+            if (last == null) return false;
+            var now = new ushort[768];
+            foreach (var name in Screens())
+            {
+                IntPtr dc = CreateDC(null, name, null, IntPtr.Zero);
+                bool ok = dc != IntPtr.Zero && GetDeviceGammaRamp(dc, now);
+                DeleteDC(dc);
+                if (!ok) continue;
+                foreach (int i in new[] { 64, 128, 255, 384, 511, 640, 767 })
+                    if (Math.Abs(now[i] - last[i]) > 256) return false;
+            }
+            return true;
+        }
+
         public static bool Set(double k, double lift, double punch)
         {
             var (gr, gg, gb) = Gains(k);
@@ -129,6 +159,7 @@ public sealed class GpuColor
                 ramp[256 + i] = (ushort)Math.Round(v * gg * 65535);
                 ramp[512 + i] = (ushort)Math.Round(v * gb * 65535);
             }
+            last = ramp;
             bool all = true;
             foreach (var name in Screens())
             {
@@ -159,6 +190,7 @@ public sealed class GpuColor
         [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern bool EnumDisplayDevices(string? dev, uint i, ref DisplayDevice d, uint f);
         [DllImport("gdi32.dll", CharSet = CharSet.Unicode)] private static extern IntPtr CreateDC(string? drv, string dev, string? o, IntPtr m);
         [DllImport("gdi32.dll")] private static extern bool SetDeviceGammaRamp(IntPtr dc, ushort[] ramp);
+        [DllImport("gdi32.dll")] private static extern bool GetDeviceGammaRamp(IntPtr dc, ushort[] ramp);
         [DllImport("gdi32.dll")] private static extern bool DeleteDC(IntPtr dc);
     }
 

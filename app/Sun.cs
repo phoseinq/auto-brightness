@@ -61,12 +61,16 @@ public static class Sun
         return (day.AddMinutes(720 - 4 * (lon + ha) - eq), day.AddMinutes(720 - 4 * (lon - ha) - eq));
     }
 
-    /// 0 by day, 1 at night, eased over an hour centred on sunset and sunrise.
+    public const double EveningHours = 6;   // from sunset to full warmth: ~23:00 in winter (user: full by 17:30 was too soon)
+
+    /// 0 by day, 1 at night. Evening: a slow, even climb over EveningHours after sunset. Morning: back to 0 over the
+    /// hour before sunrise to half an hour after.
     public static double Night(DateTime nowUtc, double lat, double lon)
     {
         if (Times(nowUtc, lat, lon) is not { } t) return 0;
-        double Edge(DateTime e) => Math.Clamp(((nowUtc - e).TotalMinutes + 30) / 60, 0, 1);   // 0 -> 1 across e
-        return Math.Clamp(1 - Edge(t.rise) + Edge(t.set), 0, 1);
+        if (nowUtc < t.rise.AddMinutes(30))
+            return 1 - Math.Clamp(((nowUtc - t.rise).TotalMinutes + 60) / 90, 0, 1);
+        return Math.Clamp((nowUtc - t.set).TotalHours / EveningHours, 0, 1);
     }
 
     // ---- DPAPI ----------------------------------------------------------------------------------------

@@ -62,7 +62,9 @@ public static class Program
                 var (rise, set) = Sun.Times(new DateTime(2026, 6, 21, 0, 0, 0, DateTimeKind.Utc), 51.51, -0.13)!.Value;
                 if (Math.Abs((rise - new DateTime(2026, 6, 21, 3, 43, 0)).TotalMinutes) > 3 || Math.Abs((set - new DateTime(2026, 6, 21, 20, 21, 0)).TotalMinutes) > 3)
                     Console.WriteLine($"sun times wrong: {rise:HH:mm} {set:HH:mm}");
-                if (Sun.Night(new DateTime(2026, 6, 21, 12, 0, 0, DateTimeKind.Utc), 51.51, -0.13) != 0 || Sun.Night(new DateTime(2026, 6, 21, 23, 0, 0, DateTimeKind.Utc), 51.51, -0.13) != 1)
+                // London 21 June: noon 0; 23:00 is 2.7 h after the 20:21 sunset (slow evening: ~0.44); 02:00 before sunrise: 1
+                if (Sun.Night(new DateTime(2026, 6, 21, 12, 0, 0, DateTimeKind.Utc), 51.51, -0.13) != 0 || Sun.Night(new DateTime(2026, 6, 21, 23, 0, 0, DateTimeKind.Utc), 51.51, -0.13) is < 0.4 or > 0.5
+                    || Sun.Night(new DateTime(2026, 6, 21, 2, 0, 0, DateTimeKind.Utc), 51.51, -0.13) != 1)
                     Console.WriteLine("night wrong");
                 if (Sun.DefaultPlace() is not { lat: >= -90 and <= 90, lon: >= -180 and <= 180 }) Console.WriteLine("default place wrong");
                 if (GpuColor.Gains(6500) != (1, 1, 1) || GpuColor.Gains(4500) is not { r: 1, g: < 0.9, b: < 0.8 })
