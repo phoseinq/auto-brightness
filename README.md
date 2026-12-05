@@ -10,14 +10,15 @@
 </p>
 
 <p align="center">
-  A Windows tray app that sets your monitor's brightness from a <b>real light sensor</b>,<br>
-  learns the brightness you like for each light level, and makes movies look better.
+  Your monitor's brightness follows the light in your room, read by a small sensor on top of the screen.<br>
+  It learns what you like, and makes movies easier to watch.
 </p>
 
 <p align="center">
   <a href="../../releases/latest"><b>⬇️ Download</b></a> ·
   <a href="#-features">Features</a> ·
-  <a href="#-hardware">Hardware</a> ·
+  <a href="#-what-you-need">What you need</a> ·
+  <a href="#-build-the-sensor">Build the sensor</a> ·
   <a href="#-install">Install</a> ·
   <a href="#-troubleshooting">Troubleshooting</a>
 </p>
@@ -28,106 +29,162 @@
 
 ## ✨ Features
 
-- 💡 **Follows the room light:** a VEML7700 sensor on top of the monitor, read several times a second. The monitor follows smoothly over DDC/CI.
-- 🧠 **Learns from you:** change the brightness and keep it for a few seconds, and that becomes a point on your curve. The first week learns faster.
-- 🌓 **Contrast too:** learned the same way, if the monitor reports it.
-- 🎬 **Movie mode:** for fullscreen apps, or the app in front playing sound. A bit brighter, blacks stay black, shadows lifted by the room light so night scenes show in daylight, and more vivid colors on NVIDIA cards. Everything goes back when it ends.
-- 🌙 **Night colors:** a warmer white after sunset. Sunrise and sunset are worked out on your PC.
-- 🔐 **Before you sign in:** a Windows service keeps it working on the sign-in screen.
-- 🎚️ **Adjustable:** response speed, brightness range, night warmth, and each part of movie mode.
-- 🌍 **Languages:** English and Persian (right to left).
+- 💡 **Follows the room:** when the room gets darker or brighter, the screen does too, smoothly.
+- 🧠 **Learns from you:** set the brightness you want and leave it for a few seconds. Next time the room has that light, you get that brightness.
+- 🌓 **Contrast too:** learned the same way, if your monitor allows it.
+- 🎬 **Movie mode:** while a video plays, the picture gets a little brighter, dark scenes are easier to see in a bright room, and colors are more vivid. It goes back to normal when you stop.
+- 🌙 **Night colors:** warmer, softer colors after sunset.
+- 🔐 **From the start:** it already works on the Windows sign-in screen.
+- 🎚️ **Adjustable:** how fast it reacts, the brightness range, and each part of movie mode and night colors.
+- 🌍 **Languages:** English and Persian.
 
 ## 📋 Requirements
 
-- Windows 10 version 2004 or newer, x64.
-- A monitor with DDC/CI turned on (most external monitors; it's in the monitor's own menu).
-- The sensor: an ESP8266 board and a VEML7700 module, see [Hardware](#-hardware).
-- Optional: an NVIDIA card, for more vivid colors in movies. The rest works on any card.
+- Windows 10 (version 2004 or newer) or Windows 11, 64-bit.
+- A monitor with **DDC/CI** turned on. Most external monitors have it; look for it in the monitor's own menu.
+- The light sensor, which you build from two small boards. See below.
+- Optional: an NVIDIA graphics card, for the more vivid colors in movie mode. Everything else works on any card.
 
-## 🛒 Hardware
+## 🛒 What you need
 
-| Part | What to buy |
+| Part | Notes |
 | --- | --- |
-| ESP8266 board | NodeMCU (v2 or v3) or Wemos D1 mini. Any USB chip works: CH340, CP2102 or FTDI. The D1 mini is smaller and easier to hide. |
-| VEML7700 module | Adafruit VEML7700 (#4162), or a generic "VEML7700" / "CJMCU-7700" board. Not the VEML6070 or VEML6075: those are UV sensors. |
-| 4 jumper wires | Female to female (Dupont), 10–20 cm. |
-| USB cable | One that carries data, not a charge-only cable. Long enough to reach the top of the monitor. |
-| Mounting | Double-sided tape or a small case. |
+| **ESP8266 board** | A NodeMCU (v2 or v3) or a Wemos D1 mini. The D1 mini is smaller and easier to hide. |
+| **VEML7700 light sensor** | A small module: Adafruit VEML7700, or a generic "VEML7700" or "CJMCU-7700" board. Not the VEML6070 or VEML6075, which are UV sensors. |
+| **4 jumper wires** | Female to female, 10 to 20 cm. |
+| **USB cable** | It must carry data, not only charge. Micro-USB or USB-C, whichever your board has, long enough to reach the top of the monitor. |
+| **Tape or a small case** | To hold the sensor on the monitor. |
 
-Both boards are cheap and sold in most electronics shops. If a board comes without pin headers, solder them on first (4 pins on the sensor are enough).
+Both boards are cheap and easy to find in electronics shops. You also need a PC with the free [Arduino IDE](https://www.arduino.cc/en/software), once, to put the firmware on the board.
 
 ## 🔧 Build the sensor
 
-**1. Wire it**, with the board unplugged:
+### 1. Solder the pins
 
-| VEML7700 | ESP8266 |
+If the boards came with loose pin headers, solder them on first. On the sensor, the four pins VIN, GND, SDA and SCL are enough.
+
+### 2. Connect the wires
+
+Do this with the board unplugged.
+
+| Sensor pin | ESP8266 pin |
 | --- | --- |
-| VIN | 3V3 |
-| GND | GND |
-| SDA | D2 (GPIO4) |
-| SCL | D1 (GPIO5) |
+| VIN | 3V3 (on some boards: 3V) |
+| GND | GND (G on the D1 mini) |
+| SDA | D2 |
+| SCL | D1 |
 
-Use the 3V3 pin, not 5V. Keep the wires short.
+Use the 3.3 V pin, not 5V: some generic sensor modules only take 3.3 V. Short wires work best.
 
-**2. Flash the firmware** once, with the Arduino IDE:
+### 3. Set up the Arduino IDE
 
-1. Boards Manager: install **esp8266** by ESP8266 Community.
-2. Library Manager: install **Adafruit VEML7700**, with the libraries it asks for.
-3. Open `sketches/veml7700_v2/veml7700_v2.ino`, choose **NodeMCU 1.0 (ESP-12E Module)** or **LOLIN(WEMOS) D1 mini**, choose the board's COM port, and upload.
+1. Install the [Arduino IDE](https://www.arduino.cc/en/software) and open it.
+2. Open **File → Preferences**. In **Additional boards manager URLs**, paste:
+   ```
+   https://arduino.esp8266.com/stable/package_esp8266com_index.json
+   ```
+3. Open **Tools → Board → Boards Manager**, search for **esp8266**, and install **esp8266 by ESP8266 Community**.
+4. Open **Tools → Manage Libraries**, search for **Adafruit VEML7700**, and install it. When it asks about the other libraries it needs, choose **Install all**.
 
-**3. Check it:** open the Serial Monitor at 115200 baud. Lines starting with `$V1,` a few times a second mean it works. If not, upload `sketches/i2c_scanner`: the sensor should show up at `0x10`. If it doesn't, check SDA and SCL.
+### 4. Plug in the board
 
-**4. Mount it** on top of the monitor, facing the room (the way you face), so it sees the light that reaches your eyes. Keep it out of the screen's own light and out of a lamp's direct beam.
+Connect the board to the PC. In **Device Manager → Ports (COM & LPT)** a new port should appear, for example `USB-SERIAL CH340 (COM5)` or `Silicon Labs CP210x (COM5)`.
 
-**5. Close the Serial Monitor** (only one program can use the port) and leave the board plugged in.
+- Nothing appears: try another cable. Many cables only charge.
+- It shows up as an unknown device: install the driver for the USB chip on your board, from the chip maker (CH340: WCH; CP2102: Silicon Labs).
 
-The board sends checked frames over USB at 115200 baud ([PROTOCOL.md](PROTOCOL.md)). WiFi stays off and nothing is written to its flash. The app finds the board by itself.
+### 5. Upload the firmware
+
+1. Download this project: the green **Code** button → **Download ZIP**, then unzip it.
+2. In the Arduino IDE, open `sketches/veml7700_v2/veml7700_v2.ino`.
+3. **Tools → Board → esp8266**: choose **NodeMCU 1.0 (ESP-12E Module)**, or **LOLIN(WEMOS) D1 R2 & mini** for a D1 mini.
+4. **Tools → Port**: choose the board's COM port.
+5. Click **Upload** (the arrow button) and wait for "Done uploading".
+
+If the upload stops at "Connecting...", hold the board's **FLASH** button until it starts writing.
+
+### 6. Test it
+
+Open **Tools → Serial Monitor** and set the speed to **115200 baud**. You should see a few lines per second starting with `$V1,`. Cover the sensor with your finger and the numbers drop.
+
+If there are no lines, or the sensor isn't found:
+
+1. Unplug the board and check the four wires, especially SDA and SCL.
+2. Upload `sketches/i2c_scanner/i2c_scanner.ino` the same way. In the Serial Monitor it should print `Device found at 0x10`. If it finds nothing, the wiring is wrong.
+3. Upload `veml7700_v2` again when the scanner finds the sensor.
+
+**Close the Serial Monitor when you're done.** Only one program can use the port at a time.
+
+### 7. Mount it
+
+Put the sensor on top of the monitor, facing the room, the same way you face. It should see the light that reaches your eyes.
+
+- Keep it out of the light coming from the screen itself.
+- Keep it out of a lamp's direct beam.
+- Run the cable behind the monitor and leave the board plugged into the PC.
+
+The board needs no settings. WiFi is off, and nothing is saved on it. It sends checked readings over USB; the format is in [PROTOCOL.md](PROTOCOL.md).
 
 ## 📦 Install
 
 1. Download `AutoBrightness-Setup-x.y.z.exe` from the [latest release](../../releases/latest).
-2. Run it and pick your city for the night colors. Not in the list: type the latitude and longitude, or leave the first option to use your Windows time zone and region.
-3. Plug in the sensor.
+2. Run it. Pick your city for the night colors. If it's not in the list, type its latitude and longitude, or keep the first option to use your Windows time zone.
+3. Make sure the sensor is plugged in.
 
-The installer includes .NET and a private Python for the engine. It adds the `AutoBrightness` service and starts the tray app when you sign in.
+Open the app from the tray icon. If the sensor works, you'll see the room's light in lux at the top of the window, and **Settings → Sensor** says **Connected**.
+
+The installer has everything it needs, including .NET and Python. It adds a Windows service called `AutoBrightness` and starts the app when you sign in.
 
 ## 🧭 Usage
 
-Click the tray icon to open the app. The switch at the top turns automatic mode on and off, the two sliders set brightness and contrast, and the curve shows what it has learned. **Teach** lets you add points on purpose; **Settings** has everything else, in folded sections.
+- **Tray icon:** click it to open the window. The sun in the icon fills up with the brightness. A small play badge means movie mode is on.
+- **Top switch:** automatic on or off.
+- **Sliders:** set brightness and contrast yourself. Keep a change for a few seconds and it's learned.
+- **Your curve:** what it has learned so far.
+- **Teach:** add points on purpose.
+- **Settings:** everything else, in folded sections.
 
-The tray icon shows the brightness as a filled sun, with a small play badge while movie mode is on.
+The light readings can be off a little from sensor to sensor. If you have a light meter, match it with **Settings → Sensor → Lux correction**.
+
+Your data stays on your PC. Nothing is sent over the network.
 
 | Where | What |
 | --- | --- |
-| `%ProgramData%\AutoBrightness` | Learned points, settings and logs (`autobright.log`, `service.log`) |
-| `%LocalAppData%\AutoBrightness\place.bin` | Your location: whole degrees only, encrypted for your Windows account |
+| `%ProgramData%\AutoBrightness` | Learned points, settings and logs |
+| `%LocalAppData%\AutoBrightness\place.bin` | Your location, rounded to whole degrees and encrypted for your Windows account |
 
-Nothing is sent over the network.
+To uninstall, remove **Auto Brightness** in Windows **Installed apps**. Your learned points stay in `%ProgramData%\AutoBrightness` in case you install it again; delete that folder if you don't want them.
 
-To uninstall, remove the app from Windows **Installed apps**. Your learned points stay in `%ProgramData%\AutoBrightness` for a later install; delete that folder to remove them.
+### Updating the firmware later
+
+The app keeps the sensor's port open. To upload new firmware, ask it to let go of the port for two minutes, then upload as in step 5:
+
+```powershell
+Add-Content "$env:ProgramData\AutoBrightness\cmd\cmd.txt" "release 120"
+```
 
 ## 🩺 Troubleshooting
 
-- **"Sensor not found":** use a USB cable that carries data, and check the firmware is on the board (step 3 above). The log lists the ports it tried.
-- **The brightness doesn't change:** turn on DDC/CI in the monitor's menu. Close other brightness apps; they fight over it.
-- **A change right after install or wake jumps back:** for 30 seconds after it starts, the engine ignores outside changes, because Windows restores its own value at sign-in and wake.
+- **"Sensor not found":** check the cable carries data and the firmware is on the board (step 6). Close the Arduino Serial Monitor if it's open. The log at `%ProgramData%\AutoBrightness\autobright.log` lists the ports it tried.
+- **The brightness doesn't change:** turn on DDC/CI in the monitor's menu. Close other brightness apps; they fight over the monitor.
+- **A change jumps back right after install, sign-in or wake:** for the first 30 seconds the app ignores outside changes, because Windows puts back its own value then. Try again after that.
 
 ## 🧱 Build from source
 
 ```powershell
-./installer/build.ps1    # installer\out\AutoBrightness-Setup-<version>.exe
+./installer/build.ps1    # makes installer\out\AutoBrightness-Setup-<version>.exe
 python tools/autobright.py --selftest
 ```
 
-Needs the .NET 10 SDK and Inno Setup 6. The build downloads the Python embeddable package and pyserial and checks them against pinned SHA-256 hashes.
+You need the .NET 10 SDK and Inno Setup 6. The build downloads Python (embeddable package) and pyserial and checks them against fixed SHA-256 hashes.
 
 | Folder | What's in it |
 | --- | --- |
-| `app` | Tray app and window (Avalonia), GPU colors, movie detection |
-| `tools` | The engine: sensor, learning, DDC/CI |
+| `app` | The tray app and window |
+| `tools` | The engine: sensor, learning, monitor control |
 | `service` | The Windows service that runs the engine |
-| `sketches` | ESP8266 firmware |
-| `installer` | Inno Setup script and build |
+| `sketches` | The ESP8266 firmware |
+| `installer` | The installer |
 
 ## 📄 License
 
