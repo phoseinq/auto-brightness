@@ -24,5 +24,5 @@ jobs:
         run: dotnet build app -c Release
       - name: Service build
         run: |
-          & "$env:windir\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:exe /out:svc.exe /r:System.ServiceProcess.dll service/AutoBrightnessService.cs
+          & "$env:windir\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:exe /out:svc.exe /r:System.ServiceProcess.dll service\AutoBrightnessService.cs
           if ($LASTEXITCODE) { exit 1 }
