@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Apple-style auto-brightness v2: VEML7700 lux (protocol v1) -> monitor brightness AND contrast over DDC/CI.
+r"""Apple-style auto-brightness v2: VEML7700 lux (protocol v1) -> monitor brightness AND contrast over DDC/CI.
 
   autobright.py            live (the AutoBrightness service runs it as SYSTEM, also on the sign-in screen)
   autobright.py --dry      never writes the monitor
@@ -472,17 +472,33 @@ class Channel:
 PS = os.path.join(os.environ.get("SystemRoot", r"C:\Windows"), r"System32\WindowsPowerShell\v1.0\powershell.exe")
 
 
-def windows_sync(v):
-    """Tell Windows the new level (WMI brightness of the laptop panel) so the Fn keys and the Windows slider
-    start from where the monitor really is. Its WMI event comes back as an echo, which run() ignores."""
-    cmd = ("Get-CimInstance -Namespace root/wmi -ClassName WmiMonitorBrightnessMethods -EA SilentlyContinue | "
-           "Invoke-CimMethod -MethodName WmiSetBrightness -Arguments @{Timeout=[uint32]1; Brightness=[byte]%d} "
-           "| Out-Null" % int(v))
-    try:
-        subprocess.Popen([PS, "-NoProfile", "-NonInteractive", "-Command", cmd], creationflags=0x08000000)
-    except OSError:
-        pass
+class WinSync:
+    """Tell Windows the new level (WMI brightness of the laptop panel) so the Fn keys and the Windows slider start
+    from where the monitor really is. One PowerShell stays open and sets each value as it arrives on stdin: a fresh
+    PowerShell per value took 0.5-1 s, long enough for Windows' bar to show the laptop's own +10 first and then
+    visibly jump (user, 2026-12-05). The WMI event comes back as an echo, which run() ignores."""
 
+    SCRIPT = ("$m = Get-CimInstance -Namespace root/wmi -ClassName WmiMonitorBrightnessMethods -EA SilentlyContinue; "
+              "while ($null -ne ($l = [Console]::In.ReadLine())) { if ($l -match '^\\d+$') { try { "
+              "$m | Invoke-CimMethod -MethodName WmiSetBrightness -Arguments @{Timeout=[uint32]1; Brightness=[byte][int]$l} "
+              "-EA Stop | Out-Null } catch { $m = Get-CimInstance -Namespace root/wmi -ClassName "
+              "WmiMonitorBrightnessMethods -EA SilentlyContinue } } }")
+
+    def __init__(self, bind):
+        self.bind, self.p = bind, None
+
+    def __call__(self, v):
+        for _ in range(2):                                    # a dead helper (WMI hiccup, session change): restart once
+            try:
+                if self.p is None or self.p.poll() is not None:
+                    self.p = subprocess.Popen([PS, "-NoProfile", "-NonInteractive", "-Command", self.SCRIPT],
+                                              stdin=subprocess.PIPE, creationflags=0x08000000)
+                    self.bind(self.p)
+                self.p.stdin.write(b"%d\n" % int(v))
+                self.p.stdin.flush()
+                return
+            except OSError:
+                self.p = None
 
 class _JobLimits(ctypes.Structure):          # JOBOBJECT_EXTENDED_LIMIT_INFORMATION (x64 layout)
     _fields_ = [("PerProcessUserTimeLimit", ctypes.c_int64), ("PerJobUserTimeLimit", ctypes.c_int64),
@@ -670,6 +686,10 @@ def run(dry):
     last_sync = None
 
     ks = KeySteps()
+    try:
+        windows_sync = WinSync(kill_with_us())
+    except OSError:
+        windows_sync = WinSync(lambda proc: None)
 
     def sync_win(v):
         nonlocal last_sync
