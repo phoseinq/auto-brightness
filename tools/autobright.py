@@ -608,6 +608,38 @@ def log(msg):
     print(time.strftime("%H:%M:%S "), msg, flush=True)
 
 
+class PortPicker:
+    """Which USB-serial ports to try for the sensor. A port that opened but sent no sensor frames is another device:
+    parked for REJECT_S. A port that would not open (held by another program, or a stale handle the driver only drops
+    on replug: 2026-12-07) is retried every attempt, its reason logged once. A parked port that disappears and comes
+    back (replugged) is tried at once."""
+    REJECT_S = 300
+
+    def __init__(self):
+        self.rejected = {}     # device -> monotonic time it showed no sensor frames
+        self.error = None      # "COM3: <reason>" while the last attempt failed to open a port, for the app
+
+    def candidates(self, ports, now):
+        """ports: [(device, usb vid)] as enumerated now -> devices to try, FTDI before CH340 before CP210x."""
+        present = {d for d, _ in ports}
+        self.rejected = {d: t for d, t in self.rejected.items() if d in present}
+        return [d for d, vid in sorted((p for p in ports if p[1] in USB_SERIAL), key=lambda p: USB_SERIAL.index(p[1]))
+                if now - self.rejected.get(d, -1e9) > self.REJECT_S]
+
+    def busy(self, device, reason):
+        """The port would not open. True if this is news (worth a log line)."""
+        err = "%s: %s" % (device, reason)
+        news, self.error = err != self.error, err
+        return news
+
+    def no_frames(self, device, now):
+        self.rejected[device] = now
+
+    def ok(self, device):
+        self.rejected.pop(device, None)
+        self.error = None
+
+
 def pyserial_path():
     local = os.path.join(HERE, "pyserial")
     if os.path.isdir(local):
@@ -630,33 +662,37 @@ def run(dry):
         apply_setting(cfg, k, v)
     released_until = 0.0
 
-    rejected = {}   # port -> monotonic time it showed no sensor frames: left alone for 5 min
+    picker = PortPicker()
 
     def open_sensor():
         """The first USB-serial port (FTDI, CH340, CP210x: the bridges on NodeMCU-style boards) that sends valid
-        sensor frames within 3 s. Another device on such a bridge is closed again and not retried for 5 min."""
-        now_ = time.monotonic()
-        ports = sorted((p for p in list_ports.comports() if p.vid in USB_SERIAL and now_ - rejected.get(p.device, -1e9) > 300),
-                       key=lambda p: USB_SERIAL.index(p.vid))
-        for p in ports:
+        sensor frames within 3 s; PortPicker decides what is tried again and when."""
+        ports = [(p.device, p.vid) for p in list_ports.comports()]
+        for dev in picker.candidates(ports, time.monotonic()):
             s = serial.Serial()
+            s.port, s.baudrate, s.timeout = dev, 115200, TICK
+            s.dtr = s.rts = False   # no reset; port stays open (the clone bridge replays data at open, B1.6)
             try:
-                s.port, s.baudrate, s.timeout = p.device, 115200, TICK
-                s.dtr = s.rts = False   # no reset; port stays open (the clone bridge replays data at open, B1.6)
                 s.open()
+            except (serial.SerialException, OSError) as e:
+                if picker.busy(dev, str(e)):
+                    log("%s will not open (another program has it? replug the board if it lasts): %s" % (dev, e))
+                continue
+            try:
                 s.write(b"P%d\n" % RATES[cfg["sensor_rate"]])
                 chk, data, t0 = frames.Checker(), b"", time.monotonic()
                 while time.monotonic() - t0 < 3:
                     data += s.read(256)
                     *ls, data = data.split(b"\n")
                     if any(chk.feed(ln) for ln in ls):
-                        log("sensor on %s, %d ms frames" % (p.device, RATES[cfg["sensor_rate"]]))
+                        picker.ok(dev)
+                        log("sensor on %s, %d ms frames" % (dev, RATES[cfg["sensor_rate"]]))
                         return s
-            except (serial.SerialException, OSError):
-                pass
+                log("%s: no sensor frames, skipped for %d min" % (dev, PortPicker.REJECT_S // 60))
+            except (serial.SerialException, OSError) as e:
+                log("%s: lost while checking (%s), skipped for %d min" % (dev, e, PortPicker.REJECT_S // 60))
             s.close()
-            rejected[p.device] = time.monotonic()
-            log("%s: no sensor frames, skipped" % p.device)
+            picker.no_frames(dev, time.monotonic())
         return None
 
     while True:
@@ -931,6 +967,7 @@ def run(dry):
                 xs = [10 ** (i / 4.0) for i in range(-4, 21)]          # 0.1 .. 100 k lux for the chart
                 put_status(
                     sensor=s is not None and lf is not None, released=time.monotonic() < released_until,
+                    sensor_error=None if s is not None else picker.error,
                     lux=round(lux, 1), smooth=None if lf is None else round(10 ** lf, 1), range=rng,
                     now=bri.cur, target=bri.target, con_now=con.cur, con_target=con.target,
                     contrast_ok=contrast_ok, moving=bri.moving or bri.fade is not None,
@@ -1068,6 +1105,22 @@ def selftest():
     assert kf2.value(0.3 + TICK) > kf.value(0.3) and abs(kf2.value(0.3 + KEY_FADE_S) - 70) < 1e-9
     h = math.log10(130)
     assert not still_holding(None, h) and still_holding(h, math.log10(170)) and not still_holding(h, math.log10(200))
+
+    pk = PortPicker()                                         # sensor port choice (2026-12-07: COM3 held elsewhere)
+    ftdi, ch340 = ("COM3", 0x0403), ("COM5", 0x1A86)
+    assert pk.candidates([("COM1", 0x8086), ch340, ftdi], 0.0) == ["COM3", "COM5"]   # bridges only, FTDI first
+    assert pk.busy("COM3", "Access is denied") is True        # a port another program holds: logged once ...
+    assert pk.busy("COM3", "Access is denied") is False       # ... not every 2 s
+    assert pk.candidates([ftdi], 2.0) == ["COM3"]             # ... and retried at once, never parked for 5 min
+    assert pk.error == "COM3: Access is denied"
+    assert pk.busy("COM3", "Port is busy") is True            # a new reason is logged again
+    pk.no_frames("COM5", 10.0)                                # another device on a bridge: parked for 5 min
+    assert pk.candidates([ftdi, ch340], 20.0) == ["COM3"] and pk.candidates([ftdi, ch340], 311.0) == ["COM3", "COM5"]
+    pk.no_frames("COM3", 400.0)
+    assert pk.candidates([ch340], 401.0) == ["COM5"]          # unplugged ...
+    assert pk.candidates([ftdi, ch340], 402.0) == ["COM3", "COM5"]   # ... and plugged back in: tried at once
+    pk.ok("COM3")
+    assert pk.error is None and pk.busy("COM3", "Access is denied") is True   # a fresh failure is logged again
     print("selftest OK")
 
 
