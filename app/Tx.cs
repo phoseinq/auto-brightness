@@ -13,6 +13,7 @@ public static class Tx
     {
         ["Auto Brightness"] = "روشنایی هوشمند",
         ["Sensor not found"] = "سنسور پیدا نشد",
+        ["Sensor busy"] = "سنسور مشغول است",
         ["Sensor paused for an upload"] = "سنسور برای آپلود آزاد شده",
         ["Service not running"] = "سرویس اجرا نمی‌شود",
         ["Manual"] = "دستی",
@@ -62,6 +63,7 @@ public static class Tx
         ["Sensor"] = "سنسور",
         ["Connected"] = "وصل",
         ["Not found"] = "پیدا نشد",
+        ["Busy"] = "مشغول",
         ["Read speed"] = "سرعت خواندن",
         ["Saver"] = "کم‌مصرف",
         ["Normal"] = "عادی",

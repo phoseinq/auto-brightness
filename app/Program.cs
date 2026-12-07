@@ -66,6 +66,14 @@ public static class Program
                 if (Sun.Night(new DateTime(2026, 6, 21, 12, 0, 0, DateTimeKind.Utc), 51.51, -0.13) != 0 || Sun.Night(new DateTime(2026, 6, 21, 23, 0, 0, DateTimeKind.Utc), 51.51, -0.13) is < 0.1 or > 0.2
                     || Sun.Night(new DateTime(2026, 6, 21, 2, 0, 0, DateTimeKind.Utc), 51.51, -0.13) != 1)
                     Console.WriteLine("night wrong");
+                // sensor pill: a port another program holds is "Busy", not "Not found" (2026-12-07)
+                Status St(string j) => Engine.Parse(JsonDocument.Parse(j.Replace("NOW", (DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() / 1000.0)
+                    .ToString(System.Globalization.CultureInfo.InvariantCulture))).RootElement);
+                if (St("""{"sensor": false, "sensor_error": "COM3: Access is denied.", "t": NOW}""").SensorPill != "Busy"
+                    || St("""{"sensor": false, "sensor_error": null, "t": NOW}""").SensorPill != "Not found"
+                    || St("""{"sensor": true, "sensor_error": null, "t": NOW}""").SensorPill != "Connected"
+                    || St("""{"sensor": false, "sensor_error": "COM3: x", "t": 1}""").SensorPill != "Not found")   // stale status: engine gone
+                    Console.WriteLine("sensor pill wrong");
                 if (Sun.DefaultPlace() is not { lat: >= -90 and <= 90, lon: >= -180 and <= 180 }) Console.WriteLine("default place wrong");
                 if (GpuColor.Gains(6500) != (1, 1, 1) || GpuColor.Gains(4500) is not { r: 1, g: < 0.9, b: < 0.8 })
                     Console.WriteLine("white point wrong: " + GpuColor.Gains(4500));

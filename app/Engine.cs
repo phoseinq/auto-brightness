@@ -14,6 +14,9 @@ public sealed class Status
     public bool Sensor, Released, ContrastOk, Moving, Teach, Fullscreen, Manual, ConManual, Fresh;
     public double Lux, Smooth;
     public string Range = "";
+    public string? SensorError;   // "COM3: <reason>" while the sensor port will not open (another program holds it)
+    /// Sensor pill text (English key for Tx): a held port is "Busy", not "Not found".
+    public string SensorPill => !Fresh ? "Not found" : Sensor ? "Connected" : SensorError != null ? "Busy" : "Not found";
     public int Now, Target, ConNow = 80, ConTarget = 80;
     public string Mode = "smart";
     public int? LearnIn;
@@ -84,6 +87,7 @@ public sealed class Engine
         s.Sensor = B("sensor"); s.Released = B("released"); s.ContrastOk = B("contrast_ok"); s.Moving = B("moving");
         s.Teach = B("teach"); s.Fullscreen = B("fullscreen"); s.Manual = B("manual"); s.ConManual = B("con_manual");
         s.Lux = D("lux"); s.Smooth = D("smooth"); s.Range = Str("range", "");
+        s.SensorError = r.TryGetProperty("sensor_error", out var se) && se.ValueKind == JsonValueKind.String ? se.GetString() : null;
         s.Now = (int)D("now"); s.Target = (int)D("target"); s.ConNow = (int)D("con_now", 80); s.ConTarget = (int)D("con_target", 80);
         s.Mode = Str("mode", "smart"); s.Day1LeftH = D("day1_left_h"); s.Loo = DN("loo"); s.LooC = DN("loo_c");
         s.LearnIn = DN("learn_in") is double li ? (int)li : null;

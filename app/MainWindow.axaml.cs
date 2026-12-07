@@ -175,7 +175,7 @@ public partial class MainWindow : Window
         bool live = S.Fresh, smart = S.Mode == "smart", ok = live && S.Sensor;
         // header: the room light when all is well, otherwise what's wrong
         string lux = S.Smooth >= 1000 ? (S.Smooth / 1000).ToString("0.#", CultureInfo.InvariantCulture) + "k" : S.Smooth.ToString(S.Smooth < 10 ? "0.0" : "0", CultureInfo.InvariantCulture);
-        StatusText.Text = ok ? $"{lux} {Tx.Tr("lux")}" : Tx.Tr(!live ? "Service not running" : S.Released ? "Sensor paused for an upload" : "Sensor not found");
+        StatusText.Text = ok ? $"{lux} {Tx.Tr("lux")}" : Tx.Tr(!live ? "Service not running" : S.Released ? "Sensor paused for an upload" : S.SensorPill == "Busy" ? "Sensor busy" : "Sensor not found");
         LinkIcon.Symbol = ok ? Symbol.Lightbulb : Symbol.PlugDisconnected;
         LinkIcon.Foreground = ok ? CurveView.Yellow : CurveView.Orange;
         HeldPill.IsVisible = live && (!smart || S.Manual || S.ConManual);
@@ -233,8 +233,8 @@ public partial class MainWindow : Window
         VibText.Text = $"+{(int)VibSlider.Value}";
         Day1Row.IsVisible = Day1Sep.IsVisible = S.Day1LeftH > 0;   // gone once the first week is over
         Day1Text.Text = S.Day1LeftH > 24 ? Tx.Tr("{0} d left", Math.Ceiling(S.Day1LeftH / 24)) : Tx.Tr("{0} h left", Math.Ceiling(S.Day1LeftH));
-        ToolTip.SetTip(SensorPill, S.Range);   // gain / integration time: for debugging only
-        SensorPillText.Text = Tx.Tr(ok ? "Connected" : "Not found");
+        ToolTip.SetTip(SensorPill, S.SensorPill == "Busy" ? S.SensorError : S.Range);   // why it is busy / gain + integration time
+        SensorPillText.Text = Tx.Tr(S.SensorPill);
         SensorPill.Background = SensorPill.BorderBrush = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse(ok ? "#2DB467" : "#F0922F"));
         LanguageBox.SelectedIndex = Set("lang", "en") == "fa" ? 1 : 0;
         loading = false;
