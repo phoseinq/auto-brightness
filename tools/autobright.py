@@ -667,15 +667,6 @@ def log(msg):
     print(time.strftime("%H:%M:%S "), msg, flush=True)
 
 
-def open_log(path):
-    """A new, line-buffered log; the previous engine's one is kept as <path>.1 (its last lines say how it ended)."""
-    try:
-        os.replace(path, path + ".1")
-    except OSError:
-        pass
-    return open(path, "w", buffering=1)
-
-
 class PortPicker:
     """Which USB-serial ports to try for the sensor. A port that opened but sent no sensor frames is another device:
     parked for REJECT_S. A port that would not open (held by another program, or a stale handle the driver only drops
@@ -841,8 +832,8 @@ def run(dry):
     boot = None
     now = time.monotonic()
     grace_until = now + GRACE_S
-    last_tick = next_learn = last_status = last_log = next_open = now
-    logged = None
+    last_tick = next_learn = last_status = next_open = now
+    last_key = None
     try:
         while True:
             # ---- sensor -----------------------------------------------------------------------------
@@ -1030,15 +1021,8 @@ def run(dry):
 
             # ---- status -----------------------------------------------------------------------------
             key_now = (bri.cur, bri.target, con.cur, con.target)
-            if now - last_status > 1.0 or key_now != logged:
-                if lf is not None and (key_now != logged or now - last_log > 30):
-                    log("lux %7.1f [%s]  bri %3d->%3d  con %3d->%3d%s%s%s" % (
-                        10 ** lf, rng, bri.cur, bri.target, con.cur, con.target,
-                        "  [fullscreen]" if slow else "", "  [teach]" if teach else
-                        "  [manual mode]" if cfg["mode"] == "manual" else "",
-                        "  [held]" if bri.hold is not None or con.hold is not None else ""))
-                    last_log = now
-                logged, last_status = key_now, now
+            if now - last_status > 1.0 or key_now != last_key:
+                last_key, last_status = key_now, now
                 pend = [ch.pending for ch in (bri, con) if ch.pending]
                 xs = [10 ** (i / 4.0) for i in range(-4, 21)]          # 0.1 .. 100 k lux for the chart
                 put_status(
@@ -1215,16 +1199,6 @@ def selftest():
     assert not se.ending.is_set() and not se.closed.is_set()  # the sensor may be opened again
     t0 = time.monotonic()                                     # nobody closes: Windows is not held up past wait_s
     assert u32.SendMessageW(se.hwnd, 0x11, 0, 0x80000000) == 1 and 0.9 < time.monotonic() - t0 < 2
-
-    import tempfile                                           # log: the previous engine's log survives one restart
-    with tempfile.TemporaryDirectory() as td:
-        lp = os.path.join(td, "autobright.log")
-        open_log(lp).close()                                  # first start: nothing to keep
-        with open_log(lp) as f:
-            f.write("run 1\n")
-        with open_log(lp) as f:                               # next start: run 1 kept as .1, new log empty
-            f.write("run 2\n")
-        assert open(lp + ".1").read() == "run 1\n" and open(lp).read() == "run 2\n"
     print("selftest OK")
 
 
@@ -1234,5 +1208,5 @@ if __name__ == "__main__":
     else:
         if "--log" in sys.argv:
             os.makedirs(DATA, exist_ok=True)
-            sys.stdout = sys.stderr = open_log(os.path.join(DATA, "autobright.log"))
+            sys.stdout = sys.stderr = open(os.path.join(DATA, "autobright.log"), "w", buffering=1)
         run(dry="--dry" in sys.argv)
