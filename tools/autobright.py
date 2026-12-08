@@ -575,6 +575,65 @@ class KeyEvents:
             self.q.put(v)
 
 
+class SessionEnd(threading.Thread):
+    """Sign-out / shutdown: the sensor port must be closed before Windows kills the engine. Killed with the port open,
+    the FTDI driver kept COM3 "open" with no handle anywhere until the board was replugged (2026-12-07/08).
+    A hidden top-level window gets WM_QUERYENDSESSION (a message-only window would not: it is a broadcast; and with
+    user32 loaded the console handler gets no CTRL_LOGOFF_EVENT); the console handler covers close / shutdown.
+    Either sets `ending` and waits up to wait_s for the main loop to close the port and set `closed`."""
+
+    def __init__(self, wait_s=3.0):
+        super().__init__(daemon=True)
+        self.wait_s, self.hwnd = wait_s, None
+        self.ending, self.closed, self.ready = threading.Event(), threading.Event(), threading.Event()
+
+    def _end(self):
+        self.ending.set()
+        self.closed.wait(self.wait_s)
+
+    def run(self):
+        u32, k32 = ctypes.WinDLL("user32"), ctypes.WinDLL("kernel32")
+        LRESULT = ctypes.c_ssize_t
+        WNDPROC = ctypes.WINFUNCTYPE(LRESULT, w.HWND, w.UINT, w.WPARAM, w.LPARAM)
+        u32.DefWindowProcW.argtypes = [w.HWND, w.UINT, w.WPARAM, w.LPARAM]
+        u32.DefWindowProcW.restype = LRESULT
+        u32.CreateWindowExW.restype = w.HWND
+        u32.CreateWindowExW.argtypes = [w.DWORD, w.LPCWSTR, w.LPCWSTR, w.DWORD, ctypes.c_int, ctypes.c_int,
+                                        ctypes.c_int, ctypes.c_int, w.HWND, w.HMENU, w.HINSTANCE, w.LPVOID]
+
+        def proc(hwnd, msg, wp, lp):
+            if msg == 0x11:                       # WM_QUERYENDSESSION
+                self._end()
+                return 1
+            if msg == 0x16 and not wp:            # WM_ENDSESSION(FALSE): cancelled, the sensor may come back
+                self.ending.clear()
+                self.closed.clear()
+                return 0
+            return u32.DefWindowProcW(hwnd, msg, wp, lp)
+
+        class WNDCLASSW(ctypes.Structure):
+            _fields_ = [("style", w.UINT), ("proc", WNDPROC), ("cls", ctypes.c_int), ("wnd", ctypes.c_int),
+                        ("inst", w.HINSTANCE), ("icon", w.HICON), ("cursor", w.HANDLE), ("bg", w.HBRUSH),
+                        ("menu", w.LPCWSTR), ("name", w.LPCWSTR)]
+        self._proc = WNDPROC(proc)                # kept alive: ctypes callbacks die with their last reference
+        name = "autobright-session-end-%d" % id(self)
+        u32.RegisterClassW(ctypes.byref(WNDCLASSW(proc=self._proc, name=name)))
+        self.hwnd = u32.CreateWindowExW(0, name, name, 0, 0, 0, 0, 0, None, None, None, None)   # never shown
+
+        HANDLER = ctypes.WINFUNCTYPE(w.BOOL, w.DWORD)
+        def ctrl(kind):                           # 2 close, 5 logoff, 6 shutdown; Ctrl+C/Break: Python's own
+            if kind in (2, 5, 6):
+                self._end()
+            return False                          # then the default handler ends the process
+        self._ctrl = HANDLER(ctrl)
+        k32.SetConsoleCtrlHandler(self._ctrl, True)
+        self.ready.set()
+        msg = w.MSG()
+        while u32.GetMessageW(ctypes.byref(msg), None, 0, 0) > 0:
+            u32.TranslateMessage(ctypes.byref(msg))
+            u32.DispatchMessageW(ctypes.byref(msg))
+
+
 def single_instance():
     """Global: one engine per machine (a stray user copy would open the sensor port and fight over DDC)."""
     k32 = ctypes.WinDLL("kernel32", use_last_error=True)
@@ -606,6 +665,15 @@ def put_status(**kv):
 
 def log(msg):
     print(time.strftime("%H:%M:%S "), msg, flush=True)
+
+
+def open_log(path):
+    """A new, line-buffered log; the previous engine's one is kept as <path>.1 (its last lines say how it ended)."""
+    try:
+        os.replace(path, path + ".1")
+    except OSError:
+        pass
+    return open(path, "w", buffering=1)
 
 
 class PortPicker:
@@ -765,6 +833,8 @@ def run(dry):
         b0, c0, describe(bri.model), len(bri.samples), len(con.samples),
         "on" if time.time() < state["day1_until"] else "over"))
     read_cmds()                                        # drop commands left from a previous run
+    session_end = SessionEnd()
+    session_end.start()
     s = open_sensor()
     k, buf, lf, last_t, lux, rng = frames.Checker(), b"", None, None, 0.0, ""
     teach = fs = False
@@ -776,9 +846,15 @@ def run(dry):
     try:
         while True:
             # ---- sensor -----------------------------------------------------------------------------
+            if session_end.ending.is_set() and not session_end.closed.is_set():
+                if s is not None:
+                    s.close()
+                    s, buf = None, b""
+                    log("session ending: sensor port closed")
+                session_end.closed.set()
             if s is None:
                 time.sleep(TICK)
-                if time.monotonic() >= max(next_open, released_until):
+                if time.monotonic() >= max(next_open, released_until) and not session_end.ending.is_set():
                     next_open = time.monotonic() + 2
                     s = open_sensor()
             else:
@@ -1121,6 +1197,34 @@ def selftest():
     assert pk.candidates([ftdi, ch340], 402.0) == ["COM3", "COM5"]   # ... and plugged back in: tried at once
     pk.ok("COM3")
     assert pk.error is None and pk.busy("COM3", "Access is denied") is True   # a fresh failure is logged again
+
+    se = SessionEnd(wait_s=1.0)                               # sign-out: port closed before Windows kills us (2026-12-08)
+    se.start()
+    assert se.ready.wait(3) and se.hwnd
+    def owner():                                              # the main loop's part: close the port, say so
+        se.ending.wait(3)
+        se.closed.set()
+    threading.Thread(target=owner, daemon=True).start()
+    u32 = ctypes.WinDLL("user32")
+    u32.SendMessageW.argtypes = [w.HWND, w.UINT, w.WPARAM, w.LPARAM]
+    u32.SendMessageW.restype = ctypes.c_ssize_t
+    t0 = time.monotonic()
+    assert u32.SendMessageW(se.hwnd, 0x11, 0, 0x80000000) == 1   # WM_QUERYENDSESSION (logoff): allowed ...
+    assert se.ending.is_set() and se.closed.is_set() and time.monotonic() - t0 < 0.5   # ... after the port is closed
+    u32.SendMessageW(se.hwnd, 0x16, 0, 0x80000000)            # WM_ENDSESSION(FALSE): sign-out cancelled
+    assert not se.ending.is_set() and not se.closed.is_set()  # the sensor may be opened again
+    t0 = time.monotonic()                                     # nobody closes: Windows is not held up past wait_s
+    assert u32.SendMessageW(se.hwnd, 0x11, 0, 0x80000000) == 1 and 0.9 < time.monotonic() - t0 < 2
+
+    import tempfile                                           # log: the previous engine's log survives one restart
+    with tempfile.TemporaryDirectory() as td:
+        lp = os.path.join(td, "autobright.log")
+        open_log(lp).close()                                  # first start: nothing to keep
+        with open_log(lp) as f:
+            f.write("run 1\n")
+        with open_log(lp) as f:                               # next start: run 1 kept as .1, new log empty
+            f.write("run 2\n")
+        assert open(lp + ".1").read() == "run 1\n" and open(lp).read() == "run 2\n"
     print("selftest OK")
 
 
@@ -1130,5 +1234,5 @@ if __name__ == "__main__":
     else:
         if "--log" in sys.argv:
             os.makedirs(DATA, exist_ok=True)
-            sys.stdout = sys.stderr = open(os.path.join(DATA, "autobright.log"), "w", buffering=1)
+            sys.stdout = sys.stderr = open_log(os.path.join(DATA, "autobright.log"))
         run(dry="--dry" in sys.argv)
